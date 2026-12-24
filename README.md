@@ -12,6 +12,8 @@
 | Artifact | Live Link |
 |---|---|
 | **Live Web App (Interactive Duel + Mainnet X-Ray)** | https://scorched-earth-eosin.vercel.app |
+| **1080p Demo Video (Unlisted YouTube)** | https://youtu.be/Tx2vzOdJc1A |
+| **DoraHacks BUIDL (`Stellar Hacks: Full Orbit`)** | https://dorahacks.io/build/56315 |
 | **ScorchedEarth Contract (24,810 B · 15 fns)** | [`CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2`](https://stellar.expert/explorer/testnet/contract/CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2) |
 | **Immutable BlackHole Burn Pit (451 B · 0 withdraw fns)** | [`CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O`](https://stellar.expert/explorer/testnet/contract/CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O) |
 | **Genesis Proof A: Rational 80/20 Capitulation (16 XLM Saved / 4 XLM Bounty)** | [`3cb090179e91...205426419`](https://stellar.expert/explorer/testnet/tx/3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419) |
