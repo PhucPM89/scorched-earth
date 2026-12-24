@@ -46,6 +46,31 @@ function isValidPublicKey(addr: string): boolean {
   return /^G[A-Z2-7]{55}$/.test(addr);
 }
 
+const horizonCache = new Map<string, { acct: Record<string, unknown>; ts: number }>();
+
+async function fetchHorizonAccount(rawAddr: string): Promise<{ acct: Record<string, unknown>; cached: boolean }> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`https://horizon.stellar.org/accounts/${rawAddr}`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(7000),
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`Horizon Mainnet returned HTTP ${res.status}`);
+      const acct = (await res.json()) as Record<string, unknown>;
+      horizonCache.set(rawAddr, { acct, ts: Date.now() });
+      return { acct, cached: false };
+    } catch (e) {
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  const hit = horizonCache.get(rawAddr);
+  if (hit) return { acct: hit.acct, cached: true };
+  throw lastErr instanceof Error ? lastErr : new Error("Horizon Mainnet unreachable");
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const rawAddr = (searchParams.get("address") || MAINNET_PRESETS[1].address).trim().toUpperCase();
@@ -60,19 +85,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const res = await fetch(`https://horizon.stellar.org/accounts/${rawAddr}`, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 30 },
-    });
-
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: `Horizon Mainnet returned HTTP ${res.status}`, address: rawAddr, presets: MAINNET_PRESETS },
-        { status: 502 }
-      );
-    }
-
-    const acct = await res.json();
+    const { acct: rawAcct } = await fetchHorizonAccount(rawAddr);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const acct = rawAcct as any;
     const nativeBal = acct.balances?.find((b: { asset_type: string }) => b.asset_type === "native");
     const xlmBalance = Number(nativeBal?.balance || 0);
     const otherAssets = (acct.balances || [])

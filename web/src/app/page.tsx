@@ -410,13 +410,13 @@ export default function HomePage() {
                         80% <span className="text-base font-normal text-stone-400">Nash Recovery</span>
                       </div>
                       <div className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-xs">
-                        <div className="flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-2">
-                          <span className="text-stone-300">Binance / Coinbase / Kraken</span>
-                          <span className="mono text-rose-300">1-Key Risk</span>
+                        <div className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.04] px-3 py-2">
+                          <span className="text-stone-300 truncate">Binance · Coinbase · Kraken</span>
+                          <span className="mono text-rose-300 shrink-0">1-Key Risk</span>
                         </div>
-                        <div className="flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-2">
+                        <div className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.04] px-3 py-2">
                           <span className="text-stone-300">Embeddable SVG Badge</span>
-                          <span className="mono text-emerald-300">/api/badge</span>
+                          <span className="mono text-emerald-300 shrink-0">/api/badge</span>
                         </div>
                       </div>
                       <button

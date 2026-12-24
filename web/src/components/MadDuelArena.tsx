@@ -399,13 +399,13 @@ export default function MadDuelArena({
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 text-[11px] mono text-stone-400 flex items-center justify-between">
+          <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 text-[11px] mono text-stone-400 flex flex-wrap items-center justify-between gap-3">
             <span>BlackHole WASM: 451 B · 0 withdraw fns</span>
             <a
               href={`https://stellar.expert/explorer/testnet/contract/${state?.contracts.blackHole || "CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O"}`}
               target="_blank"
               rel="noreferrer"
-              className="text-rose-400 hover:text-rose-300 inline-flex items-center gap-1"
+              className="text-rose-400 hover:text-rose-300 inline-flex items-center gap-1 shrink-0"
             >
               Verify Burn Pit <ExternalLink className="w-3 h-3" />
             </a>

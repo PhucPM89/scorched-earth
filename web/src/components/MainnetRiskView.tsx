@@ -182,6 +182,12 @@ export default function MainnetRiskView() {
         )}
       </div>
 
+      {!data && loading && (
+        <div className="obsidian-card p-8 text-center text-xs mono text-stone-400">
+          Querying live Stellar Public Mainnet account telemetry from horizon.stellar.org…
+        </div>
+      )}
+
       {data && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left: Risk Breakdown */}
