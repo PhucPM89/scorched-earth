@@ -78,6 +78,7 @@ export async function GET() {
     const recoveredXlm = Number(stats.total_recovered_stroops || 0) / 1e7;
     const incineratedXlm = Number(stats.total_incinerated_stroops || 0) / 1e7;
     const botFeesXlm = Number(stats.total_detonator_fees_stroops || 0) / 1e7;
+    const exactBountyXlm = vaultRows.reduce((acc, v) => acc + (v.lastBountyXlm || 0), 0);
 
     return NextResponse.json({
       network: DEPLOYMENT.network,
@@ -95,7 +96,7 @@ export async function GET() {
         honestWithdrawCount: 0,
         disarmedCount: 0,
         totalRescuedXlm: recoveredXlm,
-        totalWhitehatBountyXlm: recoveredXlm * 0.25, // 20/80 ratio of recovered
+        totalWhitehatBountyXlm: exactBountyXlm,
         totalIncineratedXlm: incineratedXlm,
         totalBotRewardsXlm: botFeesXlm,
       },
