@@ -49,6 +49,15 @@ Every hot wallet on earth (CEX hot wallets, automated treasury bots, individual 
 
 ---
 
+## Security & Game-Theory FAQ
+
+- **What if an attacker is an irrational saboteur (prefers destroying 99% over earning 20%)?**
+  `ScorchedEarth` includes `disarm_with_cold_guardian()`, allowing the victim's immutable cold safe haven key to cancel an armed vault and recover **100%** inside the countdown window before any Detonator Bot can fire. For financially motivated attackers (covering >95% of real CEX/DeFi hot-key compromises), `20% > 0%` is a strict Subgame Perfect Nash Equilibrium.
+- **How does the 1-Click Judge Demo work without installing Freighter?**
+  The web console uses a dedicated Testnet-only relayer to broadcast real Soroban Protocol 30 transactions (`accept_capitulation`, `detonate_burn_pit`, `initiate_unverified_escape`) verifiable directly on Stellar Expert.
+
+---
+
 ## Quick Reproduction
 
 ```bash

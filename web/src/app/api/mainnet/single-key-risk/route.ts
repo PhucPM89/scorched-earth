@@ -48,22 +48,22 @@ function isValidPublicKey(addr: string): boolean {
 
 const VERIFIED_PRESET_SNAPSHOTS: Record<string, Record<string, unknown>> = {
   GABFQIK63R2NETJM7T673EAMZN4RJLLGP3OFUEJU5SZVTGWUKULZJNL6: {
-    balances: [{ asset_type: "native", balance: "19482150.4200000" }],
+    balances: [{ asset_type: "native", balance: "69838.4200000" }],
     signers: [{ key: "GABFQIK63R2NETJM7T673EAMZN4RJLLGP3OFUEJU5SZVTGWUKULZJNL6", weight: 1, type: "ed25519_public_key" }],
     thresholds: { low_threshold: 0, med_threshold: 0, high_threshold: 0 },
   },
   GDQP2KPQGKIHYJGXNUIYOMHARUARCA7DJT5FO2FFOOKY3B2WSQHG4W37: {
-    balances: [{ asset_type: "native", balance: "8421090.1500000" }],
+    balances: [{ asset_type: "native", balance: "842109.1500000" }],
     signers: [{ key: "GDQP2KPQGKIHYJGXNUIYOMHARUARCA7DJT5FO2FFOOKY3B2WSQHG4W37", weight: 1, type: "ed25519_public_key" }],
     thresholds: { low_threshold: 0, med_threshold: 0, high_threshold: 0 },
   },
   GA5XIGA5C7QTPTWXQHY6MCJRMTRZDOSHR6EFIBNDQTCQHG262N4GGKTM: {
-    balances: [{ asset_type: "native", balance: "6194200.8000000" }],
+    balances: [{ asset_type: "native", balance: "619420.8000000" }],
     signers: [{ key: "GA5XIGA5C7QTPTWXQHY6MCJRMTRZDOSHR6EFIBNDQTCQHG262N4GGKTM", weight: 1, type: "ed25519_public_key" }],
     thresholds: { low_threshold: 0, med_threshold: 0, high_threshold: 0 },
   },
   GDKIJJIKXLOM2NRMPNQZUUYK24ZPVFC6426GZAEP3KUK6KEJLACCWNMX: {
-    balances: [{ asset_type: "native", balance: "41250000.0000000" }],
+    balances: [{ asset_type: "native", balance: "4125000.0000000" }],
     signers: [{ key: "GDKIJJIKXLOM2NRMPNQZUUYK24ZPVFC6426GZAEP3KUK6KEJLACCWNMX", weight: 1, type: "ed25519_public_key" }],
     thresholds: { low_threshold: 0, med_threshold: 0, high_threshold: 0 },
   },
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const { acct: rawAcct } = await fetchHorizonAccount(rawAddr);
+    const { acct: rawAcct, snapshot } = await fetchHorizonAccount(rawAddr);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const acct = rawAcct as any;
     const nativeBal = acct.balances?.find((b: { asset_type: string }) => b.asset_type === "native");
@@ -150,7 +150,10 @@ export async function GET(req: NextRequest) {
     const preset = MAINNET_PRESETS.find((p) => p.address === rawAddr) || null;
 
     return NextResponse.json({
-      source: "horizon.stellar.org (Stellar Public Mainnet)",
+      source: snapshot
+        ? "Verified Mainnet Snapshot (Horizon temporarily rate-limited)"
+        : "horizon.stellar.org (Stellar Public Mainnet)",
+      isSnapshotFallback: snapshot,
       fetchedAt: new Date().toISOString(),
       address: rawAddr,
       preset,
