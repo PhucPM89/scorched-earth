@@ -16,7 +16,7 @@ https://scorched-earth-eosin.vercel.app
 https://github.com/PhucPM89/scorched-earth
 
 ## Demo Video (Unlisted YouTube)
-PENDING_YOUTUBE_URL
+https://youtu.be/goL_m-VFKnY
 
 ## Project Description (Markdown)
 ### The Axiom We Broke: "Not Your Keys = 100% Loss"
@@ -31,10 +31,23 @@ Every hot wallet in crypto — from exchange hot wallets holding tens of million
 4. **Unique Nash Equilibrium (`accept_capitulation`)**: Facing guaranteed `0%` from greedy Detonator Bots, every rational hacker strictly prefers `accept_capitulation()` (`20% > 0%`): **80% returns atomically to the Victim's immutable Cold Safe Haven**, **20% pays cleanly to the Hacker**, and **`0%` is burned**.
 
 ### Live Verifiable Proofs on Stellar Protocol 30 Testnet & Public Mainnet
+- **Live Web App (Interactive Duel + Mainnet X-Ray):** https://scorched-earth-eosin.vercel.app
+- **1080p Demo Video (Unlisted YouTube):** https://youtu.be/goL_m-VFKnY
+- **Source Code (MIT · 16/16 Rust Tests):** https://github.com/PhucPM89/scorched-earth
 - **ScorchedEarth Contract (`24,810 B`, 15 exported fns):** `CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2`
 - **Immutable BlackHole Burn Pit (`451 B`, 0 withdraw fns):** `CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O` (`9.90 XLM` permanently trapped live on-chain)
 - **Live Proof A — 80/20 Capitulation TX:** `3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419` (16.00 XLM recovered to Victim / 4.00 XLM white-hat payout)
 - **Live Proof B — 99% BlackHole Burn TX:** `352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692` (9.90 XLM incinerated forever / 0.10 XLM Detonator Bot reward / 0.00 XLM to Hacker)
+- **Live Solvency Audit:** `100% SOLVENT` (`25.00 XLM` locked · `0` stroops drift · `20.00 XLM` cumulative capital saved · `9.90 XLM` incinerated forever)
 - **Interactive Judge Duel Arena:** Judges can spawn fresh live 5 XLM Testnet MAD vaults and play **BOTH endings live on Stellar Protocol 30** with verifiable Stellar Expert TX hashes.
 - **Live Stellar Mainnet Single-Key Extinction X-Ray:** Real-time `horizon.stellar.org` scanner inspecting Binance, Coinbase, Kraken & SDF Mainnet wallets with embeddable live SVG Risk Badges (`/api/badge/[address]`).
 - **7/7 Live On-Chain Attack Lab + 16/16 Rust Unit Tests (`0` warnings) + Autonomous Permissionless Detonator Bot (`scorched-detonator.mjs`).**
+
+### Independent Zero-Key Verification (30 Seconds)
+```bash
+git clone https://github.com/PhucPM89/scorched-earth.git
+cd scorched-earth
+cargo test --workspace                  # 16/16 Rust unit & adversarial tests (0 warnings)
+cd scripts && node verify-live.mjs      # Zero-key live Protocol 30 Testnet solvency audit
+cd ../detonator && node scorched-detonator.mjs # Permissionless Detonator Bot dry-run
+```
