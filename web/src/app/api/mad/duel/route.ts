@@ -27,15 +27,15 @@ const addr = (a: string) => Address.fromString(a).toScVal();
 const bytes = (buf: Uint8Array | Buffer) => nativeToScVal(Buffer.from(buf), { type: "bytes" });
 
 function loadRelayerSecrets(): { funderSecret: string | null; detonatorSecret: string | null } {
-  let funderSecret = process.env.SCORCHED_RELAYER_SECRET || null;
-  let detonatorSecret = process.env.SCORCHED_DETONATOR_SECRET || null;
+  let funderSecret = process.env.SCORCHED_RELAYER_SECRET?.trim() || null;
+  let detonatorSecret = process.env.SCORCHED_DETONATOR_SECRET?.trim() || null;
   if (!funderSecret || !detonatorSecret) {
     try {
       const localPath = path.resolve(process.cwd(), "..", ".secrets.local.json");
       if (fs.existsSync(localPath)) {
         const parsed = JSON.parse(fs.readFileSync(localPath, "utf8"));
-        funderSecret = funderSecret || parsed.funderSecret || null;
-        detonatorSecret = detonatorSecret || parsed.detonatorSecret || null;
+        funderSecret = funderSecret || parsed.funderSecret?.trim() || null;
+        detonatorSecret = detonatorSecret || parsed.detonatorSecret?.trim() || null;
       }
     } catch {
       // ignore on serverless
