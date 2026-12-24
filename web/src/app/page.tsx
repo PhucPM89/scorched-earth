@@ -411,7 +411,7 @@ export default function HomePage() {
                       </div>
                       <div className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-xs">
                         <div className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.04] px-3 py-2">
-                          <span className="text-stone-300 truncate">Binance · Coinbase · Kraken</span>
+                          <span className="text-stone-300">Binance · Coinbase · SDF</span>
                           <span className="mono text-rose-300 shrink-0">1-Key Risk</span>
                         </div>
                         <div className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.04] px-3 py-2">
