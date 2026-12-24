@@ -1,0 +1,131 @@
+{
+  "version": "1.0.0",
+  "deployedAt": "2026-12-24T13:03:21.464Z",
+  "network": "Stellar Protocol 30 Testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "mainnetHorizonUrl": "https://horizon.stellar.org",
+  "xlmSacAddress": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "funderAddress": "GBLAYGJEAA4E7WEPABOOYNIYBJJ7LGOUMBO3ILX54MC32YURHPFHUMHB",
+  "coldSafeHavenAddress": "GDTNVYHD47BRL3QKDQF3FQQZ2LRSBO2RC6DH2ZVPOTBQV2WOKNAUYSWE",
+  "hackerDestAddress": "GDNUZ5DYRAHKJCUZAFAMD2R4HXA7FCJNS3GDGFT4XJSTMGKAULD3M6CA",
+  "detonatorAddress": "GD43O7MY7RP77GNDLPEIB2WTOVXRUFGUP7X7OFDMUN7EPSGV5DIQQUZH",
+  "publicStolenHotKey": {
+    "publicKey": "GA2SOT5SOWJFM6SGY72XEK4NDQTQX4YVLV3ANL2PU3Y2MXPOPUD4IPFF",
+    "secretKey": "SA363CTH46VSPRDO5VTDFHOJE2O35QA5WHXZC3BIC645KCMJSO6ECB7S",
+    "rawPubKeyHex": "53,39,79,178,117,146,86,122,70,199,245,114,43,141,28,39,11,243,21,93,118,6,175,79,166,241,166,93,238,125,7,196",
+    "note": "INTENTIONALLY PUBLIC TESTNET DUEL KEY — ZERO PRIVILEGE — FOR LIVE MAD GAME-THEORY DEMO ONLY"
+  },
+  "contracts": {
+    "scorchedEarth": {
+      "contractId": "CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2",
+      "wasmSizeBytes": 24810,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2"
+    },
+    "blackHole": {
+      "contractId": "CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O",
+      "wasmSizeBytes": 451,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O"
+    }
+  },
+  "proofs": {
+    "capitulationTxHash": "3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419",
+    "capitulationExplorerUrl": "https://stellar.expert/explorer/testnet/tx/3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419",
+    "detonationTxHash": "352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692",
+    "detonationExplorerUrl": "https://stellar.expert/explorer/testnet/tx/352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692"
+  },
+  "solvencySnapshot": {
+    "liveBalanceStroops": "250000000",
+    "totalAccountedStroops": "250000000",
+    "unattributedSurplusStroops": "0",
+    "blackHoleBalanceStroops": "99000000",
+    "isSolvent": true,
+    "ledgerSequence": 6418748
+  },
+  "statsSnapshot": {
+    "vaultCount": 5,
+    "totalCapitulations": 1,
+    "totalDetonations": 1,
+    "totalRecoveredStroops": "160000000",
+    "totalIncineratedStroops": "99000000",
+    "totalDetonatorFeesStroops": "1000000"
+  },
+  "transactions": [
+    {
+      "description": "Bind immutable 0-withdraw BlackHole Burn Pit",
+      "method": "init",
+      "hash": "1121d48459a0e30b428ab200569809516d8cbf6e6d33303baec37202ceecce45",
+      "ledger": 6418737,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1121d48459a0e30b428ab200569809516d8cbf6e6d33303baec37202ceecce45"
+    },
+    {
+      "description": "Create Vault #1 (20 XLM · 80/20 MAD Equilibrium)",
+      "method": "create_vault",
+      "hash": "5251dbd55f433a81b3c71dc13b1b23f46efcc53892cd95a01f980ba0f5ca42bc",
+      "ledger": 6418738,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/5251dbd55f433a81b3c71dc13b1b23f46efcc53892cd95a01f980ba0f5ca42bc"
+    },
+    {
+      "description": "Stolen hot key triggers unverified escape on Vault #1 -> ARMS MAD!",
+      "method": "initiate_unverified_escape",
+      "hash": "9b6c0cce59f9d2015733931a3ebf69fd8169f764fd1370a47b5157d883283b67",
+      "ledger": 6418739,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9b6c0cce59f9d2015733931a3ebf69fd8169f764fd1370a47b5157d883283b67"
+    },
+    {
+      "description": "Rational hacker capitulates on Vault #1 -> 16 XLM (80%) Victim / 4 XLM (20%) Hacker",
+      "method": "accept_capitulation",
+      "hash": "3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419",
+      "ledger": 6418740,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419"
+    },
+    {
+      "description": "Create Vault #2 (10 XLM · BlackHole Incineration Proof)",
+      "method": "create_vault",
+      "hash": "e670f50d94ba0d449087789db5b40048e5fcee17d1561bcbead66fb845fcee68",
+      "ledger": 6418741,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/e670f50d94ba0d449087789db5b40048e5fcee17d1561bcbead66fb845fcee68"
+    },
+    {
+      "description": "Defiant hacker triggers unverified escape on Vault #2 -> refuses to capitulate!",
+      "method": "initiate_unverified_escape",
+      "hash": "6cab2000c20f8966e63e6d6d7f5e952dab5fc2deb74fcdfa44f2ab9da4faadae",
+      "ledger": 6418742,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/6cab2000c20f8966e63e6d6d7f5e952dab5fc2deb74fcdfa44f2ab9da4faadae"
+    },
+    {
+      "description": "Permissionless Detonator Bot burns 9.90 XLM to BlackHole forever (+0.10 XLM fee, 0 XLM to hacker!)",
+      "method": "detonate_burn_pit",
+      "hash": "352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692",
+      "ledger": 6418744,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692"
+    },
+    {
+      "description": "Create Vault #3 (15 XLM · Live Judge Interactive Duel Arena)",
+      "method": "create_vault",
+      "hash": "fbf9d61c4c88ed7f86abedd83189999b1bc9823a3d0f1d872bed49426ebfb2b5",
+      "ledger": 6418745,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/fbf9d61c4c88ed7f86abedd83189999b1bc9823a3d0f1d872bed49426ebfb2b5"
+    },
+    {
+      "description": "Create Vault #4 (5 XLM · Attack Lab Active Guard)",
+      "method": "create_vault",
+      "hash": "53fa18839b60e048a6d0c2a1794627de2a0cc55a4a38fbdfa34497d5de2f85c5",
+      "ledger": 6418746,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/53fa18839b60e048a6d0c2a1794627de2a0cc55a4a38fbdfa34497d5de2f85c5"
+    },
+    {
+      "description": "Create Vault #5 (5 XLM · Attack Lab Armed Countdown Guard)",
+      "method": "create_vault",
+      "hash": "0cd33c2aa002f91e2f05a888c63d173b261ac44dfc7f481d3bbcba113a3518ad",
+      "ledger": 6418747,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0cd33c2aa002f91e2f05a888c63d173b261ac44dfc7f481d3bbcba113a3518ad"
+    },
+    {
+      "description": "Arm Vault #5 (50,000-ledger window for live Attack Lab)",
+      "method": "initiate_unverified_escape",
+      "hash": "deb977fe476e41d0faa6756998b0792447c6d799efeec2fa176a4b7c3afa86f3",
+      "ledger": 6418748,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/deb977fe476e41d0faa6756998b0792447c6d799efeec2fa176a4b7c3afa86f3"
+    }
+  ]
+}

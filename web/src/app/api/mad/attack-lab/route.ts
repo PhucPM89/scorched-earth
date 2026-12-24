@@ -1,0 +1,257 @@
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import {
+  Address,
+  Contract,
+  Keypair,
+  Networks,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+} from "@stellar/stellar-sdk";
+import { DEPLOYMENT } from "@/lib/deployment";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const server = new rpc.Server(DEPLOYMENT.rpcUrl);
+const u32 = (n: number) => nativeToScVal(Number(n), { type: "u32" });
+const u64 = (n: number | bigint) => nativeToScVal(BigInt(n), { type: "u64" });
+const i128 = (n: number | bigint) => nativeToScVal(BigInt(n), { type: "i128" });
+const str = (s: string) => nativeToScVal(s, { type: "string" });
+const addr = (a: string) => Address.fromString(a).toScVal();
+const bytes = (buf: Uint8Array | Buffer) => nativeToScVal(Buffer.from(buf), { type: "bytes" });
+
+async function simulateCall(
+  contractId: string,
+  method: string,
+  args: ReturnType<typeof nativeToScVal>[],
+  sourceAcc: Awaited<ReturnType<typeof server.getAccount>>
+) {
+  const tx = new TransactionBuilder(sourceAcc, {
+    fee: "100000",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(new Contract(contractId).call(method, ...args))
+    .setTimeout(30)
+    .build();
+  return server.simulateTransaction(tx);
+}
+
+function extractContractError(sim: rpc.Api.SimulateTransactionResponse): string {
+  if ("error" in sim && typeof sim.error === "string") {
+    const m = sim.error.match(/Error\([^)]+\)/);
+    return m ? m[0] : sim.error.slice(0, 120);
+  }
+  return "Unknown simulation error";
+}
+
+export async function POST() {
+  try {
+    const seId = DEPLOYMENT.contracts.scorchedEarth;
+    const sourceAcc = await server.getAccount(DEPLOYMENT.detonatorAddress);
+    const stolenHotKey = Keypair.fromSecret(DEPLOYMENT.publicStolenHotKey.secretKey);
+    const fakeHotKey = Keypair.random();
+
+    const results = [];
+
+    // 1. Control: Live Solvency & BlackHole Immutability Audit
+    {
+      const sim = await simulateCall(
+        seId,
+        "audit_solvency",
+        [addr(DEPLOYMENT.xlmSacAddress)],
+        sourceAcc
+      );
+      const ok = rpc.Api.isSimulationSuccess(sim) && Boolean(sim.result);
+      const val = ok && sim.result ? scValToNative(sim.result.retval) : null;
+      const passed = Boolean(val?.is_solvent) && Number(val?.black_hole_balance || 0) > 0;
+      results.push({
+        id: "control-solvency",
+        title: "Control: Live Solvency & BlackHole Invariant",
+        category: "CONTROL",
+        expected: "is_solvent == true && black_hole_balance > 0",
+        passed,
+        detail: passed
+          ? `Live SAC (${(Number(val.live_balance) / 1e7).toFixed(2)} XLM) == Accounted (${(Number(val.total_accounted) / 1e7).toFixed(2)} XLM); BlackHole trapped ${(Number(val.black_hole_balance) / 1e7).toFixed(2)} XLM forever.`
+          : "Solvency check failed",
+      });
+    }
+
+    // 2. Exploit 1: Grief-Detonate an Active Unarmed Vault (#4)
+    {
+      const sim = await simulateCall(
+        seId,
+        "detonate_burn_pit",
+        [u64(4), addr(DEPLOYMENT.detonatorAddress)],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#10");
+      results.push({
+        id: "grief-detonate-active",
+        title: "Exploit #1: Grief-Detonate an Active Unarmed Vault",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::VaultNotArmed (#10)",
+        passed: blocked,
+        detail: "Malicious bot tries to burn Vault #4 while it is in normal Active status without any unverified escape.",
+        errorCode: err,
+      });
+    }
+
+    // 3. Exploit 2: Premature Detonation Before Capitulation Window Expires (Vault #5)
+    {
+      const sim = await simulateCall(
+        seId,
+        "detonate_burn_pit",
+        [u64(5), addr(DEPLOYMENT.detonatorAddress)],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#14");
+      results.push({
+        id: "premature-detonate",
+        title: "Exploit #2: Premature Detonation Before Countdown",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::DetonationWindowNotReached (#14)",
+        passed: blocked,
+        detail: "Greedy bot tries to incinerate armed Vault #5 early before the hacker's capitulation window expires.",
+        errorCode: err,
+      });
+    }
+
+    // 4. Exploit 3: Stolen Hot Key Attempts Honest Withdrawal With Fake 2FA Preimage (Vault #4)
+    {
+      const fakePreimage = crypto.createHash("sha256").update("WRONG_2FA_GUESS").digest();
+      const nextCommit = crypto.createHash("sha256").update("NEXT_COMMIT").digest();
+      const fakeSig = stolenHotKey.sign(Buffer.from("arbitrary"));
+      const sim = await simulateCall(
+        seId,
+        "withdraw_honest_with_2fa",
+        [
+          u64(4),
+          addr(DEPLOYMENT.hackerDestAddress),
+          i128(10_000_000),
+          bytes(fakePreimage),
+          bytes(nextCommit),
+          bytes(fakeSig),
+        ],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#13");
+      results.push({
+        id: "fake-2fa-preimage",
+        title: "Exploit #3: Stolen Key Bypasses Off-Chain 2FA Hash-Chain",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::InvalidPreimage2FA (#13)",
+        passed: blocked,
+        detail: "Attacker holding stolen Ed25519 hot key submits forged 2FA preimage to drain Vault #4 without arming MAD.",
+        errorCode: err,
+      });
+    }
+
+    // 5. Exploit 4: Forged Ed25519 Signature on Unverified Escape (Vault #4)
+    {
+      const forgedSig = fakeHotKey.sign(Buffer.from("forged-escape-payload"));
+      const sim = await simulateCall(
+        seId,
+        "initiate_unverified_escape",
+        [u64(4), addr(DEPLOYMENT.hackerDestAddress), i128(50_000_000), bytes(forgedSig)],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim);
+      results.push({
+        id: "forged-ed25519-sig",
+        title: "Exploit #4: Forged Ed25519 Hot-Key Signature Trap",
+        category: "EXPLOIT",
+        expected: "Host Crypto Abort (ed25519_verify failed)",
+        passed: blocked,
+        detail: "Random griefing attacker attempts to arm MAD on Vault #4 without possessing the vault's Ed25519 hot key.",
+        errorCode: err,
+      });
+    }
+
+    // 6. Exploit 5: Honest Withdrawal While Vault Is Already MAD-Armed (Vault #5)
+    {
+      const fakePreimage = crypto.createHash("sha256").update("ANY_PREIMAGE").digest();
+      const nextCommit = crypto.createHash("sha256").update("NEXT_COMMIT").digest();
+      const sig = stolenHotKey.sign(Buffer.from("any"));
+      const sim = await simulateCall(
+        seId,
+        "withdraw_honest_with_2fa",
+        [
+          u64(5),
+          addr(DEPLOYMENT.hackerDestAddress),
+          i128(10_000_000),
+          bytes(fakePreimage),
+          bytes(nextCommit),
+          bytes(sig),
+        ],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#19");
+      results.push({
+        id: "withdraw-while-armed",
+        title: "Exploit #5: Direct Drain While MAD Countdown Is Armed",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::CannotWithdrawWhileArmed (#19)",
+        passed: blocked,
+        detail: "Once MAD is armed on Vault #5, normal withdrawals are cryptographically sealed — only Capitulate, Disarm, or Detonate can resolve.",
+        errorCode: err,
+      });
+    }
+
+    // 7. Exploit 6: Break Nash Equilibrium via Zero/Excessive Bounty Config
+    {
+      const commit = crypto.createHash("sha256").update("test").digest();
+      const sim = await simulateCall(
+        seId,
+        "create_vault",
+        [
+          addr(DEPLOYMENT.detonatorAddress),
+          addr(DEPLOYMENT.xlmSacAddress),
+          str("Broken Nash Vault"),
+          bytes(stolenHotKey.rawPublicKey()),
+          addr(DEPLOYMENT.coldSafeHavenAddress),
+          bytes(commit),
+          u32(0), // 0% hacker bounty breaks Nash dominance!
+          u32(100),
+          u32(10),
+          i128(10_000_000),
+        ],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#5");
+      results.push({
+        id: "broken-nash-bps",
+        title: "Exploit #6: Deploy Broken Nash Config (0% Bounty)",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::InvalidBpsConfig (#5)",
+        passed: blocked,
+        detail: "Contract enforces strict game-theoretic bounds (5%–40% bounty, 0.5%–5% detonator reward) so Nash capitulation always dominates burn.",
+        errorCode: err,
+      });
+    }
+
+    const passedCount = results.filter((r) => r.passed).length;
+
+    return NextResponse.json({
+      network: DEPLOYMENT.network,
+      contractId: seId,
+      ranAt: new Date().toISOString(),
+      passedCount,
+      totalCount: results.length,
+      results,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Attack Lab execution failed" },
+      { status: 500 }
+    );
+  }
+}

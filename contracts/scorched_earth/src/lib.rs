@@ -1,0 +1,914 @@
+#![no_std]
+
+use soroban_sdk::{
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Bytes,
+    BytesN, Env, String,
+};
+
+#[cfg(test)]
+mod test;
+
+const INSTANCE_TTL_THRESHOLD: u32 = 50_000;
+const INSTANCE_TTL_EXTEND_TO: u32 = 500_000;
+const VAULT_TTL_THRESHOLD: u32 = 50_000;
+const VAULT_TTL_EXTEND_TO: u32 = 500_000;
+const MAX_LABEL_LEN: u32 = 64;
+const BPS_DENOM: i128 = 10_000;
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum MadError {
+    AlreadyInitialized = 1,
+    NotInitialized = 2,
+    VaultNotFound = 3,
+    InvalidDeposit = 4,
+    InvalidBpsConfig = 5,
+    InvalidWindow = 6,
+    LabelTooLong = 7,
+    InvalidSafeHaven = 8,
+    VaultNotActive = 9,
+    VaultNotArmed = 10,
+    InvalidAmount = 11,
+    InsufficientBalance = 12,
+    InvalidPreimage2FA = 13,
+    DetonationWindowNotReached = 14,
+    DetonatorCannotBeBlackHole = 15,
+    HackerDestCannotBeBlackHole = 16,
+    Overflow = 17,
+    SolvencyViolation = 18,
+    CannotWithdrawWhileArmed = 19,
+}
+
+#[contracttype]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum VaultStatus {
+    /// Normal custody: honest withdrawals with 2FA hash-chain preimage execute immediately.
+    Active = 0,
+    /// Stolen hot-key escape detected without 2FA! Hacker must capitulate (80/20) or face 99% BlackHole burn.
+    MadArmed = 1,
+    /// Rational hacker accepted Nash equilibrium: 80% returned to Cold Safe Haven, 20% paid to hacker.
+    Capitulated = 2,
+    /// Hacker defied MAD: 99% permanently incinerated in BlackHole contract, 1% paid to Detonator Bot, 0% to hacker.
+    Incinerated = 3,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MadVault {
+    pub id: u64,
+    pub label: String,
+    pub token: Address,
+    /// Hot operational Ed25519 public key (can be compromised if server/laptop is hacked).
+    pub hot_ed25519_pk: BytesN<32>,
+    /// Immutable Cold Safe Haven receiving victim's 80% recovery on hacker capitulation.
+    pub cold_safe_haven: Address,
+    /// Current Lamport / hash-chain 2FA commitment: honest withdrawals must reveal `p` where SHA-256(p) == auth_commit.
+    pub auth_commit: BytesN<32>,
+    /// Hacker white-hat bounty in bps on capitulation (e.g. 2000 = 20% hacker / 80% victim).
+    pub hacker_bounty_bps: u32,
+    /// Permissionless detonator bot reward in bps on burn (e.g. 100 = 1% detonator / 99% BlackHole).
+    pub detonator_fee_bps: u32,
+    /// Ledgers hacker has to capitulate after triggering unverified escape before bots can detonate.
+    pub capitulation_window: u32,
+    pub balance: i128,
+    pub nonce: u64,
+    pub status: VaultStatus,
+    pub armed_at_ledger: u32,
+    pub detonation_ledger: u32,
+    pub instant_detonate_armed: bool,
+    pub pending_escape_dest: Address,
+    pub pending_escape_amount: i128,
+    pub last_recovered_stroops: i128,
+    pub last_bounty_stroops: i128,
+    pub last_incinerated_stroops: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapitulationReceipt {
+    pub vault_id: u64,
+    pub victim_recovered: i128,
+    pub hacker_bounty: i128,
+    pub victim_safe_haven: Address,
+    pub hacker_dest: Address,
+    pub ledger: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DetonationReceipt {
+    pub vault_id: u64,
+    pub incinerated_stroops: i128,
+    pub detonator_reward: i128,
+    pub black_hole: Address,
+    pub detonator: Address,
+    pub ledger: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GlobalStats {
+    pub black_hole: Address,
+    pub vault_count: u64,
+    pub total_capitulations: u64,
+    pub total_detonations: u64,
+    pub total_recovered_stroops: i128,
+    pub total_incinerated_stroops: i128,
+    pub total_detonator_fees_stroops: i128,
+    pub ledger_sequence: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SolvencyAudit {
+    pub token: Address,
+    pub live_balance: i128,
+    pub total_accounted: i128,
+    pub unattributed_surplus: i128,
+    pub black_hole_balance: i128,
+    pub is_solvent: bool,
+    pub ledger_sequence: u32,
+}
+
+#[contracttype]
+#[derive(Clone)]
+enum DataKey {
+    BlackHole,
+    NextVaultId,
+    Vault(u64),
+    TotalAccounted(Address),
+    TotalCapitulations,
+    TotalDetonations,
+    TotalRecovered,
+    TotalIncinerated,
+    TotalDetonatorFees,
+}
+
+#[contractevent(topics = ["mad", "vault_created"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VaultCreatedEvent {
+    #[topic]
+    pub vault_id: u64,
+    pub cold_safe_haven: Address,
+    pub deposit: i128,
+    pub hacker_bounty_bps: u32,
+    pub detonator_fee_bps: u32,
+}
+
+#[contractevent(topics = ["mad", "armed"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MadArmedEvent {
+    #[topic]
+    pub vault_id: u64,
+    pub requested_dest: Address,
+    pub requested_amount: i128,
+    pub detonation_ledger: u32,
+}
+
+#[contractevent(topics = ["mad", "capitulated"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MadCapitulatedEvent {
+    #[topic]
+    pub vault_id: u64,
+    pub victim_recovered: i128,
+    pub hacker_bounty: i128,
+    pub hacker_dest: Address,
+}
+
+#[contractevent(topics = ["mad", "detonated"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MadDetonatedEvent {
+    #[topic]
+    pub vault_id: u64,
+    pub incinerated_stroops: i128,
+    pub detonator_reward: i128,
+    pub detonator: Address,
+}
+
+#[contract]
+pub struct ScorchedEarth;
+
+#[contractimpl]
+impl ScorchedEarth {
+    /// One-time initialization binding the immutable 0-withdraw `BlackHole` burn contract.
+    pub fn init(env: Env, black_hole: Address) -> Result<(), MadError> {
+        if env.storage().instance().has(&DataKey::BlackHole) {
+            return Err(MadError::AlreadyInitialized);
+        }
+        if black_hole == env.current_contract_address() {
+            return Err(MadError::InvalidSafeHaven);
+        }
+        env.storage().instance().set(&DataKey::BlackHole, &black_hole);
+        Self::extend_self_ttl(&env);
+        Ok(())
+    }
+
+    /// Create and fund a Mutually Assured Destruction (MAD) Custody Vault.
+    ///
+    /// - `hot_ed25519_pk`: Daily operational key (if stolen, hacker CANNOT withdraw without arming MAD).
+    /// - `cold_safe_haven`: Immutable recovery address receiving `100% - hacker_bounty_bps` on capitulation.
+    /// - `auth_commit`: Hash-chain 2FA tip `SHA-256(preimage)` separating honest owner from stolen-key thief.
+    /// - `hacker_bounty_bps`: White-hat capitulation split (500..=5000 bps, e.g., 2000 = 20% hacker / 80% victim).
+    /// - `detonator_fee_bps`: Paid to ANY permissionless detonator bot that burns a defiant vault (10..=500 bps).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_vault(
+        env: Env,
+        funder: Address,
+        token: Address,
+        label: String,
+        hot_ed25519_pk: BytesN<32>,
+        cold_safe_haven: Address,
+        auth_commit: BytesN<32>,
+        hacker_bounty_bps: u32,
+        detonator_fee_bps: u32,
+        capitulation_window: u32,
+        initial_deposit: i128,
+    ) -> Result<u64, MadError> {
+        funder.require_auth();
+        let black_hole = Self::require_black_hole(&env)?;
+
+        if label.len() > MAX_LABEL_LEN {
+            return Err(MadError::LabelTooLong);
+        }
+        if initial_deposit <= 0 {
+            return Err(MadError::InvalidDeposit);
+        }
+        if cold_safe_haven == env.current_contract_address() || cold_safe_haven == black_hole {
+            return Err(MadError::InvalidSafeHaven);
+        }
+        // Require strictly positive credible game-theory bounds:
+        // Hacker bounty: 5%..=50%, Detonator fee: 0.1%..=5% (strictly < hacker bounty so Nash holds!)
+        if !(500..=5000).contains(&hacker_bounty_bps) || !(10..=500).contains(&detonator_fee_bps) {
+            return Err(MadError::InvalidBpsConfig);
+        }
+        if detonator_fee_bps >= hacker_bounty_bps {
+            return Err(MadError::InvalidBpsConfig);
+        }
+        if capitulation_window == 0 {
+            return Err(MadError::InvalidWindow);
+        }
+
+        let vault_id: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::NextVaultId)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(MadError::Overflow)?;
+
+        let token_client = token::Client::new(&env, &token);
+        token_client.transfer(&funder, &env.current_contract_address(), &initial_deposit);
+
+        let accounted = Self::get_total_accounted(&env, &token);
+        let new_accounted = accounted
+            .checked_add(initial_deposit)
+            .ok_or(MadError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(token.clone()), &new_accounted);
+        env.storage().instance().set(&DataKey::NextVaultId, &vault_id);
+
+        let vault = MadVault {
+            id: vault_id,
+            label,
+            token,
+            hot_ed25519_pk,
+            cold_safe_haven: cold_safe_haven.clone(),
+            auth_commit,
+            hacker_bounty_bps,
+            detonator_fee_bps,
+            capitulation_window,
+            balance: initial_deposit,
+            nonce: 0,
+            status: VaultStatus::Active,
+            armed_at_ledger: 0,
+            detonation_ledger: 0,
+            instant_detonate_armed: false,
+            pending_escape_dest: cold_safe_haven.clone(),
+            pending_escape_amount: 0,
+            last_recovered_stroops: 0,
+            last_bounty_stroops: 0,
+            last_incinerated_stroops: 0,
+        };
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        VaultCreatedEvent {
+            vault_id,
+            cold_safe_haven,
+            deposit: initial_deposit,
+            hacker_bounty_bps,
+            detonator_fee_bps,
+        }
+        .publish(&env);
+
+        Ok(vault_id)
+    }
+
+    /// Top up an active MAD vault.
+    pub fn deposit(env: Env, vault_id: u64, funder: Address, amount: i128) -> Result<i128, MadError> {
+        funder.require_auth();
+        if amount <= 0 {
+            return Err(MadError::InvalidDeposit);
+        }
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::Active {
+            return Err(MadError::VaultNotActive);
+        }
+        let token_client = token::Client::new(&env, &vault.token);
+        token_client.transfer(&funder, &env.current_contract_address(), &amount);
+
+        vault.balance = vault.balance.checked_add(amount).ok_or(MadError::Overflow)?;
+        let accounted = Self::get_total_accounted(&env, &vault.token);
+        let new_accounted = accounted.checked_add(amount).ok_or(MadError::Overflow)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+        Ok(vault.balance)
+    }
+
+    /// Honest Owner Fast-Path Withdrawal: requires BOTH Ed25519 hot key signature AND valid
+    /// hash-chain 2FA preimage (`SHA-256(preimage) == vault.auth_commit`). Zero MAD delay!
+    pub fn withdraw_honest_with_2fa(
+        env: Env,
+        vault_id: u64,
+        destination: Address,
+        amount: i128,
+        preimage: BytesN<32>,
+        next_auth_commit: BytesN<32>,
+        hot_sig: BytesN<64>,
+    ) -> Result<i128, MadError> {
+        if amount <= 0 {
+            return Err(MadError::InvalidAmount);
+        }
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::Active {
+            return Err(MadError::CannotWithdrawWhileArmed);
+        }
+        if vault.balance < amount {
+            return Err(MadError::InsufficientBalance);
+        }
+
+        // Verify hash-chain 2FA preimage
+        let hashed: BytesN<32> = env.crypto().sha256(&Bytes::from_slice(&env, &preimage.to_array())).into();
+        if hashed != vault.auth_commit {
+            return Err(MadError::InvalidPreimage2FA);
+        }
+
+        // Verify canonical domain-separated Ed25519 signature
+        let msg = Self::build_honest_withdraw_msg(
+            &env,
+            vault_id,
+            vault.nonce,
+            &destination,
+            amount,
+            &next_auth_commit,
+        );
+        env.crypto()
+            .ed25519_verify(&vault.hot_ed25519_pk, &msg, &hot_sig);
+
+        // CEI: commit state before transfer
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.auth_commit = next_auth_commit;
+        vault.balance = vault
+            .balance
+            .checked_sub(amount)
+            .ok_or(MadError::InsufficientBalance)?;
+
+        let accounted = Self::get_total_accounted(&env, &vault.token);
+        let new_accounted = accounted
+            .checked_sub(amount)
+            .ok_or(MadError::SolvencyViolation)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        let token_client = token::Client::new(&env, &vault.token);
+        token_client.transfer(&env.current_contract_address(), &destination, &amount);
+
+        Ok(vault.balance)
+    }
+
+    /// Stolen Hot-Key Escape Attempt (NO 2FA preimage!):
+    /// Because a thief who stole the hot Ed25519 key does NOT possess the off-chain 2FA hash-chain
+    /// preimage, calling this immediately ARMS MUTUALLY ASSURED DESTRUCTION (`VaultStatus::MadArmed`).
+    ///
+    /// Once armed, the thief faces a credible Nash Trap:
+    /// - Capitulate (`accept_capitulation`) -> guaranteed `hacker_bounty_bps` (20%), victim gets 80%.
+    /// - Defy / stall -> after `capitulation_window` ledgers, ANY detonator bot burns 99% to BlackHole for 1% fee -> thief gets 0%!
+    pub fn initiate_unverified_escape(
+        env: Env,
+        vault_id: u64,
+        destination: Address,
+        amount: i128,
+        hot_sig: BytesN<64>,
+    ) -> Result<u32, MadError> {
+        if amount <= 0 {
+            return Err(MadError::InvalidAmount);
+        }
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::Active {
+            return Err(MadError::VaultNotActive);
+        }
+        if vault.balance < amount {
+            return Err(MadError::InsufficientBalance);
+        }
+
+        let msg = Self::build_escape_msg(&env, vault_id, vault.nonce, &destination, amount);
+        env.crypto()
+            .ed25519_verify(&vault.hot_ed25519_pk, &msg, &hot_sig);
+
+        let now = env.ledger().sequence();
+        let detonate_at = now
+            .checked_add(vault.capitulation_window)
+            .ok_or(MadError::Overflow)?;
+
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.status = VaultStatus::MadArmed;
+        vault.armed_at_ledger = now;
+        vault.detonation_ledger = detonate_at;
+        vault.instant_detonate_armed = false;
+        vault.pending_escape_dest = destination.clone();
+        vault.pending_escape_amount = amount;
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        MadArmedEvent {
+            vault_id,
+            requested_dest: destination,
+            requested_amount: amount,
+            detonation_ledger: detonate_at,
+        }
+        .publish(&env);
+
+        Ok(detonate_at)
+    }
+
+    /// NASH EQUILIBRIUM OUTCOME A — Rational Hacker Capitulation!
+    /// Signed by the stolen hot Ed25519 key while `MadArmed`: atomically returns `80%` (100% - bounty)
+    /// to the victim's immutable `cold_safe_haven` and pays `20%` white-hat bounty to `hacker_dest`.
+    /// Zero XLM burned!
+    pub fn accept_capitulation(
+        env: Env,
+        vault_id: u64,
+        hacker_dest: Address,
+        hot_sig: BytesN<64>,
+    ) -> Result<CapitulationReceipt, MadError> {
+        let black_hole = Self::require_black_hole(&env)?;
+        if hacker_dest == black_hole || hacker_dest == env.current_contract_address() {
+            return Err(MadError::HackerDestCannotBeBlackHole);
+        }
+
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::MadArmed {
+            return Err(MadError::VaultNotArmed);
+        }
+        let total = vault.balance;
+        if total <= 0 {
+            return Err(MadError::InsufficientBalance);
+        }
+
+        let msg = Self::build_capitulation_msg(&env, vault_id, vault.nonce, &hacker_dest);
+        env.crypto()
+            .ed25519_verify(&vault.hot_ed25519_pk, &msg, &hot_sig);
+
+        let hacker_bounty = total
+            .checked_mul(vault.hacker_bounty_bps as i128)
+            .ok_or(MadError::Overflow)?
+            / BPS_DENOM;
+        let victim_recovered = total
+            .checked_sub(hacker_bounty)
+            .ok_or(MadError::Overflow)?;
+
+        // CEI: commit state updates BEFORE external token transfers
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.balance = 0;
+        vault.status = VaultStatus::Capitulated;
+        vault.last_recovered_stroops = victim_recovered;
+        vault.last_bounty_stroops = hacker_bounty;
+
+        let accounted = Self::get_total_accounted(&env, &vault.token);
+        let new_accounted = accounted
+            .checked_sub(total)
+            .ok_or(MadError::SolvencyViolation)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        let caps: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalCapitulations)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(MadError::Overflow)?;
+        let tot_rec: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalRecovered)
+            .unwrap_or(0i128)
+            .checked_add(victim_recovered)
+            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalCapitulations, &caps);
+        env.storage().instance().set(&DataKey::TotalRecovered, &tot_rec);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        let token_client = token::Client::new(&env, &vault.token);
+        if victim_recovered > 0 {
+            token_client.transfer(
+                &env.current_contract_address(),
+                &vault.cold_safe_haven,
+                &victim_recovered,
+            );
+        }
+        if hacker_bounty > 0 {
+            token_client.transfer(&env.current_contract_address(), &hacker_dest, &hacker_bounty);
+        }
+
+        let ledger = env.ledger().sequence();
+        MadCapitulatedEvent {
+            vault_id,
+            victim_recovered,
+            hacker_bounty,
+            hacker_dest: hacker_dest.clone(),
+        }
+        .publish(&env);
+
+        Ok(CapitulationReceipt {
+            vault_id,
+            victim_recovered,
+            hacker_bounty,
+            victim_safe_haven: vault.cold_safe_haven,
+            hacker_dest,
+            ledger,
+        })
+    }
+
+    /// CREDIBLE DETERRENT OUTCOME B — Permissionless Autonomous Black-Hole Detonation!
+    /// Once `detonation_ledger` is reached (or owner arms instant detonation), ANY permissionless
+    /// bot on Earth calls this:
+    /// - Bot receives `detonator_fee_bps` (1%) immediately!
+    /// - Remaining `99%` is physically transferred to the 0-withdraw `BlackHole` contract FOREVER!
+    /// - Defiant hacker gets `0.00 XLM`!
+    pub fn detonate_burn_pit(
+        env: Env,
+        vault_id: u64,
+        detonator: Address,
+    ) -> Result<DetonationReceipt, MadError> {
+        detonator.require_auth();
+        let black_hole = Self::require_black_hole(&env)?;
+        if detonator == black_hole || detonator == env.current_contract_address() {
+            return Err(MadError::DetonatorCannotBeBlackHole);
+        }
+
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::MadArmed {
+            return Err(MadError::VaultNotArmed);
+        }
+
+        let now = env.ledger().sequence();
+        if !vault.instant_detonate_armed && now < vault.detonation_ledger {
+            return Err(MadError::DetonationWindowNotReached);
+        }
+
+        let total = vault.balance;
+        if total <= 0 {
+            return Err(MadError::InsufficientBalance);
+        }
+
+        let detonator_reward = total
+            .checked_mul(vault.detonator_fee_bps as i128)
+            .ok_or(MadError::Overflow)?
+            / BPS_DENOM;
+        let incinerated = total
+            .checked_sub(detonator_reward)
+            .ok_or(MadError::Overflow)?;
+
+        // CEI: commit state updates BEFORE external token transfers
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.balance = 0;
+        vault.status = VaultStatus::Incinerated;
+        vault.last_incinerated_stroops = incinerated;
+
+        let accounted = Self::get_total_accounted(&env, &vault.token);
+        let new_accounted = accounted
+            .checked_sub(total)
+            .ok_or(MadError::SolvencyViolation)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        let dets: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalDetonations)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(MadError::Overflow)?;
+        let tot_inc: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalIncinerated)
+            .unwrap_or(0i128)
+            .checked_add(incinerated)
+            .ok_or(MadError::Overflow)?;
+        let tot_fees: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalDetonatorFees)
+            .unwrap_or(0i128)
+            .checked_add(detonator_reward)
+            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalDetonations, &dets);
+        env.storage().instance().set(&DataKey::TotalIncinerated, &tot_inc);
+        env.storage().instance().set(&DataKey::TotalDetonatorFees, &tot_fees);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        // Physically send 99% into the 0-withdraw BlackHole contract FOREVER & pay 1% to Detonator Bot!
+        let token_client = token::Client::new(&env, &vault.token);
+        if incinerated > 0 {
+            token_client.transfer(&env.current_contract_address(), &black_hole, &incinerated);
+        }
+        if detonator_reward > 0 {
+            token_client.transfer(&env.current_contract_address(), &detonator, &detonator_reward);
+        }
+
+        MadDetonatedEvent {
+            vault_id,
+            incinerated_stroops: incinerated,
+            detonator_reward,
+            detonator: detonator.clone(),
+        }
+        .publish(&env);
+
+        Ok(DetonationReceipt {
+            vault_id,
+            incinerated_stroops: incinerated,
+            detonator_reward,
+            black_hole,
+            detonator,
+            ledger: now,
+        })
+    }
+
+    /// Honest Owner Disarm: if MAD was triggered accidentally, reveal valid 2FA hash-chain preimage
+    /// + rotate to new commitment BEFORE detonation to restore `Active` status cleanly.
+    pub fn owner_disarm_with_2fa(
+        env: Env,
+        vault_id: u64,
+        preimage: BytesN<32>,
+        next_auth_commit: BytesN<32>,
+    ) -> Result<(), MadError> {
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::MadArmed {
+            return Err(MadError::VaultNotArmed);
+        }
+        let hashed: BytesN<32> = env.crypto().sha256(&Bytes::from_slice(&env, &preimage.to_array())).into();
+        if hashed != vault.auth_commit {
+            return Err(MadError::InvalidPreimage2FA);
+        }
+        vault.auth_commit = next_auth_commit;
+        vault.status = VaultStatus::Active;
+        vault.instant_detonate_armed = false;
+        vault.pending_escape_amount = 0;
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+        Ok(())
+    }
+
+    /// Honest Owner Panic Trigger: if owner spots a thief trying to stall during `MadArmed`,
+    /// revealing valid 2FA preimage unlocks immediate permissionless BlackHole detonation!
+    pub fn owner_arm_instant_detonate(
+        env: Env,
+        vault_id: u64,
+        preimage: BytesN<32>,
+        next_auth_commit: BytesN<32>,
+    ) -> Result<(), MadError> {
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::MadArmed {
+            return Err(MadError::VaultNotArmed);
+        }
+        let hashed: BytesN<32> = env.crypto().sha256(&Bytes::from_slice(&env, &preimage.to_array())).into();
+        if hashed != vault.auth_commit {
+            return Err(MadError::InvalidPreimage2FA);
+        }
+        vault.auth_commit = next_auth_commit;
+        vault.instant_detonate_armed = true;
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+        Ok(())
+    }
+
+    // -------------------------------------------------------------------------
+    // Canonical Message Previews (Zero-Ambiguity Client & Relayer Signing)
+    // -------------------------------------------------------------------------
+
+    pub fn preview_escape_msg(
+        env: Env,
+        vault_id: u64,
+        destination: Address,
+        amount: i128,
+    ) -> Result<Bytes, MadError> {
+        let vault = Self::load_vault(&env, vault_id)?;
+        Ok(Self::build_escape_msg(&env, vault_id, vault.nonce, &destination, amount))
+    }
+
+    pub fn preview_capitulation_msg(
+        env: Env,
+        vault_id: u64,
+        hacker_dest: Address,
+    ) -> Result<Bytes, MadError> {
+        let vault = Self::load_vault(&env, vault_id)?;
+        Ok(Self::build_capitulation_msg(&env, vault_id, vault.nonce, &hacker_dest))
+    }
+
+    pub fn preview_honest_withdraw_msg(
+        env: Env,
+        vault_id: u64,
+        destination: Address,
+        amount: i128,
+        next_auth_commit: BytesN<32>,
+    ) -> Result<Bytes, MadError> {
+        let vault = Self::load_vault(&env, vault_id)?;
+        Ok(Self::build_honest_withdraw_msg(
+            &env,
+            vault_id,
+            vault.nonce,
+            &destination,
+            amount,
+            &next_auth_commit,
+        ))
+    }
+
+    // -------------------------------------------------------------------------
+    // Read-Only Views & Exact Solvency Audit
+    // -------------------------------------------------------------------------
+
+    pub fn get_vault(env: Env, vault_id: u64) -> Result<MadVault, MadError> {
+        Self::load_vault(&env, vault_id)
+    }
+
+    pub fn get_stats(env: Env) -> Result<GlobalStats, MadError> {
+        let black_hole = Self::require_black_hole(&env)?;
+        Ok(GlobalStats {
+            black_hole,
+            vault_count: env.storage().instance().get(&DataKey::NextVaultId).unwrap_or(0u64),
+            total_capitulations: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalCapitulations)
+                .unwrap_or(0u64),
+            total_detonations: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalDetonations)
+                .unwrap_or(0u64),
+            total_recovered_stroops: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalRecovered)
+                .unwrap_or(0i128),
+            total_incinerated_stroops: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalIncinerated)
+                .unwrap_or(0i128),
+            total_detonator_fees_stroops: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalDetonatorFees)
+                .unwrap_or(0i128),
+            ledger_sequence: env.ledger().sequence(),
+        })
+    }
+
+    pub fn audit_solvency(env: Env, token: Address) -> Result<SolvencyAudit, MadError> {
+        let black_hole = Self::require_black_hole(&env)?;
+        let token_client = token::Client::new(&env, &token);
+        let live_balance = token_client.balance(&env.current_contract_address());
+        let black_hole_balance = token_client.balance(&black_hole);
+        let total_accounted = Self::get_total_accounted(&env, &token);
+        let is_solvent = live_balance >= total_accounted;
+        let unattributed_surplus = if is_solvent {
+            live_balance - total_accounted
+        } else {
+            0
+        };
+        Ok(SolvencyAudit {
+            token,
+            live_balance,
+            total_accounted,
+            unattributed_surplus,
+            black_hole_balance,
+            is_solvent,
+            ledger_sequence: env.ledger().sequence(),
+        })
+    }
+
+    // -------------------------------------------------------------------------
+    // Internal Helpers
+    // -------------------------------------------------------------------------
+
+    fn build_escape_msg(
+        env: &Env,
+        vault_id: u64,
+        nonce: u64,
+        destination: &Address,
+        amount: i128,
+    ) -> Bytes {
+        let mut msg = Bytes::from_slice(env, b"ScorchedEarth:v1:ESCAPE:");
+        msg.append(&env.current_contract_address().to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &vault_id.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
+        msg.append(&destination.to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &amount.to_be_bytes()));
+        msg
+    }
+
+    fn build_capitulation_msg(
+        env: &Env,
+        vault_id: u64,
+        nonce: u64,
+        hacker_dest: &Address,
+    ) -> Bytes {
+        let mut msg = Bytes::from_slice(env, b"ScorchedEarth:v1:CAPITULATE:");
+        msg.append(&env.current_contract_address().to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &vault_id.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
+        msg.append(&hacker_dest.to_string().to_bytes());
+        msg
+    }
+
+    fn build_honest_withdraw_msg(
+        env: &Env,
+        vault_id: u64,
+        nonce: u64,
+        destination: &Address,
+        amount: i128,
+        next_auth_commit: &BytesN<32>,
+    ) -> Bytes {
+        let mut msg = Bytes::from_slice(env, b"ScorchedEarth:v1:HONEST_WITHDRAW:");
+        msg.append(&env.current_contract_address().to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &vault_id.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
+        msg.append(&destination.to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &amount.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &next_auth_commit.to_array()));
+        msg
+    }
+
+    fn require_black_hole(env: &Env) -> Result<Address, MadError> {
+        env.storage()
+            .instance()
+            .get(&DataKey::BlackHole)
+            .ok_or(MadError::NotInitialized)
+    }
+
+    fn load_vault(env: &Env, vault_id: u64) -> Result<MadVault, MadError> {
+        let key = DataKey::Vault(vault_id);
+        let v: MadVault = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(MadError::VaultNotFound)?;
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, VAULT_TTL_THRESHOLD, VAULT_TTL_EXTEND_TO);
+        Ok(v)
+    }
+
+    fn save_vault(env: &Env, vault: &MadVault) {
+        let key = DataKey::Vault(vault.id);
+        env.storage().persistent().set(&key, vault);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, VAULT_TTL_THRESHOLD, VAULT_TTL_EXTEND_TO);
+    }
+
+    fn get_total_accounted(env: &Env, token: &Address) -> i128 {
+        env.storage()
+            .instance()
+            .get(&DataKey::TotalAccounted(token.clone()))
+            .unwrap_or(0i128)
+    }
+
+    fn extend_self_ttl(env: &Env) {
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+    }
+}

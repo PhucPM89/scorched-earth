@@ -1,0 +1,18 @@
+# Target & build artifacts
+/target
+**/node_modules
+**/.next
+**/.vercel
+/web/out
+
+# Local secrets (NEVER commit)
+.secrets.local.json
+.env
+.env.local
+.env*.local
+*.pem
+*.key
+
+# Temporary scratch / captures
+/tmp
+*.log
