@@ -233,7 +233,65 @@ export async function POST() {
         category: "EXPLOIT",
         expected: "Reject with MadError::InvalidBpsConfig (#5)",
         passed: blocked,
-        detail: "Contract enforces strict game-theoretic bounds (5%–40% bounty, 0.5%–5% detonator reward) so Nash capitulation always dominates burn.",
+        detail: "Contract enforces strict game-theoretic bounds (5%–50% bounty, 0.1%–5% detonator reward) so Nash capitulation always dominates burn.",
+        errorCode: err,
+      });
+    }
+
+    // 8. Exploit #7 (v2.0): Point Zero-Burn Compliance Sink at BlackHole
+    {
+      const commit = crypto.createHash("sha256").update("test-v2").digest();
+      const sim = await simulateCall(
+        seId,
+        "create_compliance_vault",
+        [
+          addr(DEPLOYMENT.detonatorAddress),
+          addr(DEPLOYMENT.xlmSacAddress),
+          str("Fake Compliance"),
+          bytes(stolenHotKey.rawPublicKey()),
+          addr(DEPLOYMENT.coldSafeHavenAddress),
+          addr(DEPLOYMENT.contracts.blackHole), // forbidden!
+          bytes(commit),
+          nativeToScVal(null, { type: "void" }),
+          u32(2000),
+          u32(100),
+          u32(10),
+          i128(10_000_000),
+        ],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#20");
+      results.push({
+        id: "invalid-compliance-sink",
+        title: "Exploit #7 (v2.0): Hijack Zero-Burn Compliance Sink to BlackHole",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::InvalidComplianceSink (#20)",
+        passed: blocked,
+        detail: "Zero-Burn Institutional Compliance vaults reject BlackHole or self-contract addresses as compliance sinks.",
+        errorCode: err,
+      });
+    }
+
+    // 9. Exploit #8 (v2.0): Forged CAP-87 ML-DSA-65 Cold Guardian Disarm on Armed Vault #5
+    {
+      const nextCommit = crypto.createHash("sha256").update("FORGED_PQ").digest();
+      const fakePqSig = Buffer.alloc(3309, 0xaa);
+      const sim = await simulateCall(
+        seId,
+        "disarm_with_pq_cold_guardian",
+        [u64(5), bytes(nextCommit), bytes(fakePqSig)],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#21");
+      results.push({
+        id: "unbound-pq-guardian-disarm",
+        title: "Exploit #8 (v2.0): Spoof CAP-87 ML-DSA-65 Cold Guardian Disarm on Vault #5",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::PqGuardianNotBound (#21)",
+        passed: blocked,
+        detail: "Vaults without a bound 1,952-byte FIPS-204 ML-DSA-65 public key reject PQ disarm attempts atomically.",
         errorCode: err,
       });
     }

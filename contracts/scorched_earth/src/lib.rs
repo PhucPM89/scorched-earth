@@ -14,6 +14,7 @@ const VAULT_TTL_THRESHOLD: u32 = 50_000;
 const VAULT_TTL_EXTEND_TO: u32 = 500_000;
 const MAX_LABEL_LEN: u32 = 64;
 const BPS_DENOM: i128 = 10_000;
+pub const PQ_GUARDIAN_CONTEXT: &[u8] = b"ScorchedEarth:Vault:v2:CAP87";
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -38,6 +39,19 @@ pub enum MadError {
     Overflow = 17,
     SolvencyViolation = 18,
     CannotWithdrawWhileArmed = 19,
+    InvalidComplianceSink = 20,
+    PqGuardianNotBound = 21,
+}
+
+#[contracttype]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum SinkMode {
+    /// Classic Scorched Earth: 99% permanently incinerated in 0-withdraw BlackHole contract.
+    BlackHole = 0,
+    /// Zero-Burn Institutional Compliance Sink: 99% swept to time-locked institutional insurance sink
+    /// (0% burned, hacker still gets strictly 0%, preserving the exact 20% > 0% SPNE).
+    TimelockedInsuranceSink = 1,
 }
 
 #[contracttype]
@@ -46,12 +60,14 @@ pub enum MadError {
 pub enum VaultStatus {
     /// Normal custody: honest withdrawals with 2FA hash-chain preimage execute immediately.
     Active = 0,
-    /// Stolen hot-key escape detected without 2FA! Hacker must capitulate (80/20) or face 99% BlackHole burn.
+    /// Stolen hot-key escape detected without 2FA! Hacker must capitulate (80/20) or face 99% deterrent sink.
     MadArmed = 1,
     /// Rational hacker accepted Nash equilibrium: 80% returned to Cold Safe Haven, 20% paid to hacker.
     Capitulated = 2,
-    /// Hacker defied MAD: 99% permanently incinerated in BlackHole contract, 1% paid to Detonator Bot, 0% to hacker.
+    /// Hacker defied MAD (BlackHole mode): 99% permanently incinerated in BlackHole, 1% to Bot, 0% to hacker.
     Incinerated = 3,
+    /// Hacker defied MAD (Zero-Burn Compliance mode): 99% locked in institutional Compliance Sink, 1% to Bot, 0% to hacker.
+    ComplianceLocked = 4,
 }
 
 #[contracttype]
@@ -83,6 +99,12 @@ pub struct MadVault {
     pub last_recovered_stroops: i128,
     pub last_bounty_stroops: i128,
     pub last_incinerated_stroops: i128,
+    /// v2.0 Deterrent Sink Mode: BlackHole burn OR Zero-Burn Institutional Compliance Sink.
+    pub sink_mode: SinkMode,
+    /// v2.0 Destination for Zero-Burn Compliance Sink (used when `sink_mode == TimelockedInsuranceSink`).
+    pub compliance_sink: Address,
+    /// v2.0 Optional Protocol 30 CAP-87 NIST FIPS-204 ML-DSA-65 Quantum-Safe Cold Guardian key (1,952 B).
+    pub pq_guardian_pk: Option<BytesN<1952>>,
 }
 
 #[contracttype]
@@ -116,6 +138,8 @@ pub struct GlobalStats {
     pub total_detonations: u64,
     pub total_recovered_stroops: i128,
     pub total_incinerated_stroops: i128,
+    pub total_compliance_stroops: i128,
+    pub total_pq_disarms: u64,
     pub total_detonator_fees_stroops: i128,
     pub ledger_sequence: u32,
 }
@@ -143,6 +167,8 @@ enum DataKey {
     TotalDetonations,
     TotalRecovered,
     TotalIncinerated,
+    TotalComplianceLocked,
+    TotalPqDisarms,
     TotalDetonatorFees,
 }
 
@@ -291,6 +317,9 @@ impl ScorchedEarth {
             last_recovered_stroops: 0,
             last_bounty_stroops: 0,
             last_incinerated_stroops: 0,
+            sink_mode: SinkMode::BlackHole,
+            compliance_sink: black_hole,
+            pq_guardian_pk: None,
         };
 
         Self::save_vault(&env, &vault);
@@ -305,6 +334,51 @@ impl ScorchedEarth {
         }
         .publish(&env);
 
+        Ok(vault_id)
+    }
+
+    /// ScorchedEarth v2.0 — Create an Institutional Zero-Burn Compliance Vault (supports ANY SEP-41 token)
+    /// with optional Protocol 30 CAP-87 ML-DSA-65 Quantum-Safe Cold Guardian!
+    /// If a thief defies MAD, 99% sweeps to `compliance_sink` (0% burned!) and 1% pays the detonator bot
+    /// while the thief STILL receives strictly 0% — preserving the exact 20% > 0% SPNE for regulated treasuries.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_compliance_vault(
+        env: Env,
+        funder: Address,
+        token: Address,
+        label: String,
+        hot_ed25519_pk: BytesN<32>,
+        cold_safe_haven: Address,
+        compliance_sink: Address,
+        auth_commit: BytesN<32>,
+        pq_guardian_pk: Option<BytesN<1952>>,
+        hacker_bounty_bps: u32,
+        detonator_fee_bps: u32,
+        capitulation_window: u32,
+        initial_deposit: i128,
+    ) -> Result<u64, MadError> {
+        let black_hole = Self::require_black_hole(&env)?;
+        if compliance_sink == env.current_contract_address() || compliance_sink == black_hole {
+            return Err(MadError::InvalidComplianceSink);
+        }
+        let vault_id = Self::create_vault(
+            env.clone(),
+            funder,
+            token,
+            label,
+            hot_ed25519_pk,
+            cold_safe_haven,
+            auth_commit,
+            hacker_bounty_bps,
+            detonator_fee_bps,
+            capitulation_window,
+            initial_deposit,
+        )?;
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        vault.sink_mode = SinkMode::TimelockedInsuranceSink;
+        vault.compliance_sink = compliance_sink;
+        vault.pq_guardian_pk = pq_guardian_pk;
+        Self::save_vault(&env, &vault);
         Ok(vault_id)
     }
 
@@ -596,10 +670,21 @@ impl ScorchedEarth {
             .checked_sub(detonator_reward)
             .ok_or(MadError::Overflow)?;
 
+        let is_compliance = vault.sink_mode == SinkMode::TimelockedInsuranceSink;
+        let sink_dest = if is_compliance {
+            vault.compliance_sink.clone()
+        } else {
+            black_hole.clone()
+        };
+
         // CEI: commit state updates BEFORE external token transfers
         vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
         vault.balance = 0;
-        vault.status = VaultStatus::Incinerated;
+        vault.status = if is_compliance {
+            VaultStatus::ComplianceLocked
+        } else {
+            VaultStatus::Incinerated
+        };
         vault.last_incinerated_stroops = incinerated;
 
         let accounted = Self::get_total_accounted(&env, &vault.token);
@@ -617,13 +702,32 @@ impl ScorchedEarth {
             .unwrap_or(0u64)
             .checked_add(1)
             .ok_or(MadError::Overflow)?;
-        let tot_inc: i128 = env
-            .storage()
-            .instance()
-            .get(&DataKey::TotalIncinerated)
-            .unwrap_or(0i128)
-            .checked_add(incinerated)
-            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalDetonations, &dets);
+
+        if is_compliance {
+            let tot_comp: i128 = env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalComplianceLocked)
+                .unwrap_or(0i128)
+                .checked_add(incinerated)
+                .ok_or(MadError::Overflow)?;
+            env.storage()
+                .instance()
+                .set(&DataKey::TotalComplianceLocked, &tot_comp);
+        } else {
+            let tot_inc: i128 = env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalIncinerated)
+                .unwrap_or(0i128)
+                .checked_add(incinerated)
+                .ok_or(MadError::Overflow)?;
+            env.storage()
+                .instance()
+                .set(&DataKey::TotalIncinerated, &tot_inc);
+        }
+
         let tot_fees: i128 = env
             .storage()
             .instance()
@@ -631,17 +735,17 @@ impl ScorchedEarth {
             .unwrap_or(0i128)
             .checked_add(detonator_reward)
             .ok_or(MadError::Overflow)?;
-        env.storage().instance().set(&DataKey::TotalDetonations, &dets);
-        env.storage().instance().set(&DataKey::TotalIncinerated, &tot_inc);
-        env.storage().instance().set(&DataKey::TotalDetonatorFees, &tot_fees);
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalDetonatorFees, &tot_fees);
 
         Self::save_vault(&env, &vault);
         Self::extend_self_ttl(&env);
 
-        // Physically send 99% into the 0-withdraw BlackHole contract FOREVER & pay 1% to Detonator Bot!
+        // Physically send 99% to BlackHole OR Zero-Burn Compliance Sink & pay 1% to Detonator Bot!
         let token_client = token::Client::new(&env, &vault.token);
         if incinerated > 0 {
-            token_client.transfer(&env.current_contract_address(), &black_hole, &incinerated);
+            token_client.transfer(&env.current_contract_address(), &sink_dest, &incinerated);
         }
         if detonator_reward > 0 {
             token_client.transfer(&env.current_contract_address(), &detonator, &detonator_reward);
@@ -659,7 +763,7 @@ impl ScorchedEarth {
             vault_id,
             incinerated_stroops: incinerated,
             detonator_reward,
-            black_hole,
+            black_hole: sink_dest,
             detonator,
             ledger: now,
         })
@@ -711,6 +815,85 @@ impl ScorchedEarth {
         Self::save_vault(&env, &vault);
         Self::extend_self_ttl(&env);
         Ok(())
+    }
+
+    /// ScorchedEarth v2.0 — Bind or rotate a Protocol 30 CAP-87 NIST FIPS-204 ML-DSA-65
+    /// Quantum-Safe Cold Guardian key (1,952 bytes) onto any active vault.
+    pub fn bind_pq_cold_guardian(
+        env: Env,
+        vault_id: u64,
+        preimage: BytesN<32>,
+        next_auth_commit: BytesN<32>,
+        pq_guardian_pk: BytesN<1952>,
+    ) -> Result<(), MadError> {
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::Active {
+            return Err(MadError::VaultNotActive);
+        }
+        let hashed: BytesN<32> = env
+            .crypto()
+            .sha256(&Bytes::from_slice(&env, &preimage.to_array()))
+            .into();
+        if hashed != vault.auth_commit {
+            return Err(MadError::InvalidPreimage2FA);
+        }
+        vault.auth_commit = next_auth_commit;
+        vault.pq_guardian_pk = Some(pq_guardian_pk);
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+        Ok(())
+    }
+
+    /// ScorchedEarth v2.0 — Protocol 30 Native CAP-87 ML-DSA-65 Quantum-Safe Cold Guardian Disarm!
+    /// Even if BOTH the classical Ed25519 hot key AND the 2FA hash-chain are compromised or lost,
+    /// the offline NIST FIPS-204 ML-DSA-65 Cold Guardian verifies a 3,309-byte post-quantum signature
+    /// via `env.crypto().ml_dsa_65_verify` to disarm a `MadArmed` vault and rotate the 2FA commit!
+    pub fn disarm_with_pq_cold_guardian(
+        env: Env,
+        vault_id: u64,
+        next_auth_commit: BytesN<32>,
+        pq_sig: BytesN<3309>,
+    ) -> Result<u64, MadError> {
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::MadArmed {
+            return Err(MadError::VaultNotArmed);
+        }
+        let pq_pk = vault
+            .pq_guardian_pk
+            .clone()
+            .ok_or(MadError::PqGuardianNotBound)?;
+
+        let msg = Self::build_pq_disarm_msg(&env, vault_id, vault.nonce, &next_auth_commit);
+        let ctx = Bytes::from_slice(&env, PQ_GUARDIAN_CONTEXT);
+        env.crypto().ml_dsa_65_verify(&pq_pk, &msg, &pq_sig, &ctx);
+
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.auth_commit = next_auth_commit;
+        vault.status = VaultStatus::Active;
+        vault.instant_detonate_armed = false;
+        vault.pending_escape_amount = 0;
+
+        let disarms: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalPqDisarms)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalPqDisarms, &disarms);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+        Ok(disarms)
+    }
+
+    pub fn preview_pq_disarm_msg(
+        env: Env,
+        vault_id: u64,
+        next_auth_commit: BytesN<32>,
+    ) -> Result<Bytes, MadError> {
+        let vault = Self::load_vault(&env, vault_id)?;
+        Ok(Self::build_pq_disarm_msg(&env, vault_id, vault.nonce, &next_auth_commit))
     }
 
     // -------------------------------------------------------------------------
@@ -787,6 +970,16 @@ impl ScorchedEarth {
                 .instance()
                 .get(&DataKey::TotalIncinerated)
                 .unwrap_or(0i128),
+            total_compliance_stroops: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalComplianceLocked)
+                .unwrap_or(0i128),
+            total_pq_disarms: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalPqDisarms)
+                .unwrap_or(0u64),
             total_detonator_fees_stroops: env
                 .storage()
                 .instance()
@@ -867,6 +1060,20 @@ impl ScorchedEarth {
         msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
         msg.append(&destination.to_string().to_bytes());
         msg.append(&Bytes::from_slice(env, &amount.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &next_auth_commit.to_array()));
+        msg
+    }
+
+    fn build_pq_disarm_msg(
+        env: &Env,
+        vault_id: u64,
+        nonce: u64,
+        next_auth_commit: &BytesN<32>,
+    ) -> Bytes {
+        let mut msg = Bytes::from_slice(env, b"ScorchedEarth:v2:PQ_DISARM:");
+        msg.append(&env.current_contract_address().to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &vault_id.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
         msg.append(&Bytes::from_slice(env, &next_auth_commit.to_array()));
         msg
     }

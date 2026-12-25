@@ -258,6 +258,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "compliance_sink"
+                    },
+                    "val": {
+                      "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "detonation_ledger"
                     },
                     "val": {
@@ -358,6 +366,20 @@
                     },
                     "val": {
                       "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOLZM"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "pq_guardian_pk"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "sink_mode"
+                    },
+                    "val": {
+                      "u32": 0
                     }
                   },
                   {

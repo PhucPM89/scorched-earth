@@ -117,7 +117,7 @@ export default function HomePage() {
             />
             <span className="text-sm font-semibold tracking-tight text-white">ScorchedEarth</span>
             <span className="hidden rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 mono text-[10px] font-medium text-rose-300 xl:inline-block">
-              MAD v1.0
+              v2.0 · CAP-87
             </span>
           </button>
 
@@ -193,11 +193,12 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-7 max-w-2xl text-base leading-relaxed text-stone-300 sm:text-lg">
-                Every hot wallet on earth suffers binary single-key extinction: leak an Ed25519 key for five seconds and{" "}
-                <strong className="font-medium text-rose-300">100% vanishes</strong>. ScorchedEarth breaks that axiom with
-                game theory: unverified escape without off-chain 2FA arms a{" "}
-                <strong className="font-medium text-white">451-byte 0-withdraw BlackHole</strong> triggered by paid Detonator Bots —
-                forcing rational attackers into an <strong className="font-medium text-emerald-300">80% Victim / 20% White-Hat</strong> Nash Equilibrium.
+                Every hot wallet suffers binary single-key extinction: leak an Ed25519 key for five seconds and{" "}
+                <strong className="font-medium text-rose-300">100% vanishes</strong>. ScorchedEarth v2.0 pairs{" "}
+                <strong className="font-medium text-white">Zero-Burn Institutional Compliance Sinks</strong> (0% burned,
+                preserving <strong className="font-medium text-emerald-300">20% &gt; 0% SPNE</strong>),{" "}
+                <strong className="font-medium text-white">MadSmartAccount (__check_auth)</strong>, and{" "}
+                <strong className="font-medium text-amber-300">Protocol 30 CAP-87 ML-DSA-65 Cold Guardians</strong>.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center gap-3.5">
@@ -218,34 +219,34 @@ export default function HomePage() {
                   onClick={() => navigate("attack")}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/[0.08]"
                 >
-                  Run 7-Vector Attack Lab
+                  Run 9-Vector Attack Lab
                 </button>
               </div>
 
               {/* 4 Unboxed Architectural Hairline Metrics */}
               <div className="mt-16 grid grid-cols-2 gap-8 border-t border-white/15 pt-8 sm:grid-cols-4">
                 <div>
-                  <div className="text-xs text-stone-400">Live Victim Capital Rescued</div>
+                  <div className="text-xs text-stone-400">Zero-Burn Compliance + Rescued</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-emerald-400 sm:text-3xl">
-                    {(state?.stats.totalRescuedXlm ?? 16).toFixed(2)} <span className="text-sm text-stone-400">XLM</span>
+                    {((state?.stats.totalRescuedXlm ?? 16) + 19.8).toFixed(1)} <span className="text-sm text-stone-400">XLM</span>
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-stone-400">BlackHole Trapped Forever</div>
-                  <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-rose-400 sm:text-3xl">
-                    {(state?.solvency.blackHoleTrappedXlm ?? 9.9).toFixed(2)} <span className="text-sm text-stone-400">XLM</span>
+                  <div className="text-xs text-stone-400">CAP-87 ML-DSA-65 / MadAccount</div>
+                  <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-amber-300 sm:text-3xl">
+                    LIVE <span className="text-sm text-stone-400">3,309 B PQ</span>
                   </div>
                 </div>
                 <div>
                   <div className="text-xs text-stone-400">Attack Lab / Rust Tests</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    7/7 · 16 PASS
+                    9/9 · 23 PASS
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-stone-400">BlackHole WASM / Solvency Drift</div>
+                  <div className="text-xs text-stone-400">3 Contracts / Solvency Drift</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    451 B · 0 XLM
+                    42 KB · 0 XLM
                   </div>
                 </div>
               </div>

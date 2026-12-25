@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "dependencies": {
+    "@noble/post-quantum": "^0.8.1",
     "@stellar/stellar-sdk": "^17.5.0"
   }
 }

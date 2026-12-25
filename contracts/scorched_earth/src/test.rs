@@ -471,3 +471,234 @@ fn test_16_attack_replay_escape_signature_after_disarm_rejected_by_nonce() {
     h.mad
         .initiate_unverified_escape(&vid, &h.hacker_dest, &100_000_000, &esc_sig);
 }
+
+// =========================================================================
+// SCORCHED EARTH v2.0 TESTS (Zero-Burn Compliance Sink + CAP-87 ML-DSA-65 + Multi-Asset)
+// =========================================================================
+
+fn gen_pq_guardian(env: &Env) -> (BytesN<1952>, fips204::ml_dsa_65::PrivateKey) {
+    use fips204::traits::SerDes;
+    let (pk, sk) = fips204::ml_dsa_65::try_keygen().expect("ml-dsa-65 keygen");
+    (BytesN::from_array(env, &pk.into_bytes()), sk)
+}
+
+fn sign_pq(env: &Env, sk: &fips204::ml_dsa_65::PrivateKey, msg: &Bytes) -> BytesN<3309> {
+    use fips204::traits::Signer;
+    let mut raw = [0u8; 512];
+    let len = msg.len() as usize;
+    msg.copy_into_slice(&mut raw[..len]);
+    let sig = sk
+        .try_sign(&raw[..len], PQ_GUARDIAN_CONTEXT)
+        .expect("ml-dsa-65 sign");
+    BytesN::from_array(env, &sig)
+}
+
+#[test]
+fn test_17_v2_zero_burn_compliance_sink_preserves_spne_with_zero_burned() {
+    let h = setup();
+    let compliance_sink = Address::generate(&h.env);
+    let vid = h.mad.create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "Institutional USDC Compliance Vault"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &None,
+        &2000,
+        &100,
+        &10,
+        &500_000_000, // 50 XLM
+    );
+
+    let esc_msg = h.mad.preview_escape_msg(&vid, &h.hacker_dest, &500_000_000);
+    h.mad.initiate_unverified_escape(
+        &vid,
+        &h.hacker_dest,
+        &500_000_000,
+        &sign_bytes(&h.env, &h.hot_sk, &esc_msg),
+    );
+
+    h.env.ledger().with_mut(|li| li.sequence_number += 10);
+    let receipt = h.mad.detonate_burn_pit(&vid, &h.detonator);
+
+    // Zero tokens burned in BlackHole; 99% routed to institutional compliance sink; hacker gets 0!
+    assert_eq!(receipt.black_hole, compliance_sink);
+    assert_eq!(h.token.balance(&h.black_hole_id), 0);
+    assert_eq!(h.token.balance(&compliance_sink), 495_000_000);
+    assert_eq!(h.token.balance(&h.detonator), 5_000_000);
+    assert_eq!(h.token.balance(&h.hacker_dest), 0);
+
+    let v = h.mad.get_vault(&vid);
+    assert_eq!(v.status, VaultStatus::ComplianceLocked);
+    assert_eq!(v.sink_mode, SinkMode::TimelockedInsuranceSink);
+
+    let st = h.mad.get_stats();
+    assert_eq!(st.total_incinerated_stroops, 0);
+    assert_eq!(st.total_compliance_stroops, 495_000_000);
+
+    let sol = h.mad.audit_solvency(&h.token_id);
+    assert!(sol.is_solvent);
+    assert_eq!(sol.live_balance, 0);
+}
+
+#[test]
+fn test_18_v2_cap87_ml_dsa_65_cold_guardian_disarms_armed_vault() {
+    let h = setup();
+    let (pq_pk, pq_sk) = gen_pq_guardian(&h.env);
+    let compliance_sink = Address::generate(&h.env);
+
+    let vid = h.mad.create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "PQ Guardian Vault"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &Some(pq_pk),
+        &2000,
+        &100,
+        &20,
+        &200_000_000,
+    );
+
+    // Thief arms MAD with stolen hot key
+    let esc_msg = h.mad.preview_escape_msg(&vid, &h.hacker_dest, &200_000_000);
+    h.mad.initiate_unverified_escape(
+        &vid,
+        &h.hacker_dest,
+        &200_000_000,
+        &sign_bytes(&h.env, &h.hot_sk, &esc_msg),
+    );
+    assert_eq!(h.mad.get_vault(&vid).status, VaultStatus::MadArmed);
+
+    // Offline CAP-87 NIST FIPS-204 ML-DSA-65 Cold Guardian disarms & rotates 2FA commit!
+    let disarm_msg = h.mad.preview_pq_disarm_msg(&vid, &h.commit2);
+    let pq_sig = sign_pq(&h.env, &pq_sk, &disarm_msg);
+    let total_disarms = h.mad.disarm_with_pq_cold_guardian(&vid, &h.commit2, &pq_sig);
+    assert_eq!(total_disarms, 1);
+
+    let v = h.mad.get_vault(&vid);
+    assert_eq!(v.status, VaultStatus::Active);
+    assert_eq!(v.auth_commit, h.commit2);
+    assert_eq!(h.mad.get_stats().total_pq_disarms, 1);
+}
+
+#[test]
+fn test_19_v2_bind_pq_guardian_after_creation_and_reject_unbound_disarm() {
+    let h = setup();
+    let vid = create_default_vault(&h, 100_000_000);
+
+    // Arm without PQ guardian bound -> disarm_with_pq_cold_guardian MUST return PqGuardianNotBound
+    let esc_msg = h.mad.preview_escape_msg(&vid, &h.hacker_dest, &100_000_000);
+    h.mad.initiate_unverified_escape(
+        &vid,
+        &h.hacker_dest,
+        &100_000_000,
+        &sign_bytes(&h.env, &h.hot_sk, &esc_msg),
+    );
+    let fake_sig = BytesN::from_array(&h.env, &[0u8; 3309]);
+    let res = h
+        .mad
+        .try_disarm_with_pq_cold_guardian(&vid, &h.commit2, &fake_sig);
+    assert_eq!(res, Err(Ok(MadError::PqGuardianNotBound)));
+
+    // Disarm with 2FA, then bind a real CAP-87 PQ Cold Guardian
+    h.mad.owner_disarm_with_2fa(&vid, &h.preimage1, &h.commit2);
+    let (pq_pk, _) = gen_pq_guardian(&h.env);
+    let commit3 = BytesN::from_array(&h.env, &[0x33u8; 32]);
+    h.mad
+        .bind_pq_cold_guardian(&vid, &h.preimage2, &commit3, &pq_pk);
+    assert!(h.mad.get_vault(&vid).pq_guardian_pk.is_some());
+}
+
+#[test]
+#[should_panic]
+fn test_20_v2_attack_forged_ml_dsa_65_signature_rejected() {
+    let h = setup();
+    let (pq_pk, _pq_sk) = gen_pq_guardian(&h.env);
+    let (_other_pk, other_sk) = gen_pq_guardian(&h.env);
+    let compliance_sink = Address::generate(&h.env);
+
+    let vid = h.mad.create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "PQ Reject Test"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &Some(pq_pk),
+        &2000,
+        &100,
+        &20,
+        &100_000_000,
+    );
+    let esc_msg = h.mad.preview_escape_msg(&vid, &h.hacker_dest, &100_000_000);
+    h.mad.initiate_unverified_escape(
+        &vid,
+        &h.hacker_dest,
+        &100_000_000,
+        &sign_bytes(&h.env, &h.hot_sk, &esc_msg),
+    );
+    let disarm_msg = h.mad.preview_pq_disarm_msg(&vid, &h.commit2);
+    // Signed by wrong ML-DSA-65 key -> host ml_dsa_65_verify MUST trap!
+    let bad_sig = sign_pq(&h.env, &other_sk, &disarm_msg);
+    h.mad
+        .disarm_with_pq_cold_guardian(&vid, &h.commit2, &bad_sig);
+}
+
+#[test]
+fn test_21_v2_attack_invalid_compliance_sink_rejected() {
+    let h = setup();
+    let res = h.mad.try_create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "Bad Sink"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &h.black_hole_id, // cannot pass BlackHole as compliance sink!
+        &h.commit1,
+        &None,
+        &2000,
+        &100,
+        &10,
+        &100_000_000,
+    );
+    assert_eq!(res, Err(Ok(MadError::InvalidComplianceSink)));
+}
+
+#[test]
+fn test_22_v2_multi_asset_sep41_independent_solvency() {
+    let h = setup();
+    // Create second SEP-41 asset (simulating USDC alongside XLM)
+    let usdc_admin = Address::generate(&h.env);
+    let usdc_sac = h.env.register_stellar_asset_contract_v2(usdc_admin);
+    let usdc_id = usdc_sac.address();
+    StellarAssetClient::new(&h.env, &usdc_id).mint(&h.funder, &1_000_000_000);
+
+    let compliance_sink = Address::generate(&h.env);
+    let _v_xlm = create_default_vault(&h, 150_000_000);
+    let v_usdc = h.mad.create_compliance_vault(
+        &h.funder,
+        &usdc_id,
+        &String::from_str(&h.env, "USDC Treasury Vault"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &None,
+        &2000,
+        &100,
+        &10,
+        &400_000_000,
+    );
+
+    let sol_xlm = h.mad.audit_solvency(&h.token_id);
+    let sol_usdc = h.mad.audit_solvency(&usdc_id);
+    assert!(sol_xlm.is_solvent && sol_xlm.total_accounted == 150_000_000);
+    assert!(sol_usdc.is_solvent && sol_usdc.total_accounted == 400_000_000);
+    assert_eq!(h.mad.get_vault(&v_usdc).token, usdc_id);
+}

@@ -51,10 +51,10 @@ export default function AttackLabView() {
             Live Protocol 30 Soroban Adversarial Simulation
           </div>
           <h2 className="text-2xl font-bold text-white tracking-tight">
-            Adversarial Attack Lab (7/7 Live On-Chain Guards)
+            Adversarial Attack Lab (9/9 Live On-Chain Guards)
           </h2>
           <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
-            Every exploit below executes directly against the live deployed ScorchedEarth Soroban contract on Stellar Testnet via RPC simulation — verifying that hackers cannot bypass 2FA, forge Ed25519 signatures, prematurely detonate, or break the Nash invariant.
+            Every exploit below executes directly against the live deployed ScorchedEarth v2.0 Soroban contract on Stellar Testnet via RPC simulation — verifying 2FA isolation, Ed25519 traps, Zero-Burn Compliance Sink guards, and CAP-87 ML-DSA-65 Cold Guardian boundaries.
           </p>
         </div>
 
@@ -64,7 +64,7 @@ export default function AttackLabView() {
           className="px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 transition-all disabled:opacity-50"
         >
           <Play className={`w-4 h-4 ${running ? "animate-pulse" : ""}`} />
-          {running ? "Firing 7 Live Simulations..." : "Run Live 7-Vector Attack Suite"}
+          {running ? "Firing 9 Live Simulations..." : "Run Live 9-Vector Attack Suite"}
         </button>
       </div>
 

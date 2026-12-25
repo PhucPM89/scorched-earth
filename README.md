@@ -1,72 +1,57 @@
-# ScorchedEarth — Mutually Assured Destruction (MAD) Custody on Stellar Protocol 30
+# ScorchedEarth v2.0 — Institutional MAD Custody, Zero-Burn Compliance Sinks & CAP-87 Quantum Cold Guardians on Stellar Protocol 30
 
-> **"You stole the hot key. You still cannot steal 100%."**
-> Breaking crypto's oldest axiom (*"Not your keys, not your coins = 100% loss"*) using Game-Theoretic Nuclear Deterrence on Stellar Soroban Protocol 30.
+**Live Production App:** [https://scorched-earth-eosin.vercel.app](https://scorched-earth-eosin.vercel.app)  
+**Keynote Demo Video:** [https://youtu.be/goL_m-VFKnY](https://youtu.be/goL_m-VFKnY)  
+**Live Protocol 30 Contracts:**
+- **ScorchedEarth v2.0 (`30,396 B`, 19 fns):** [`CAKMMB7MIBEPKZEK5CB4QDFITDPAMBTUGFYAQ3EH6OFMSA5ZWN47APDE`](https://stellar.expert/explorer/testnet/contract/CAKMMB7MIBEPKZEK5CB4QDFITDPAMBTUGFYAQ3EH6OFMSA5ZWN47APDE)
+- **MadSmartAccount v2.0 (`11,770 B`, `CustomAccountInterface::__check_auth`):** [`CDVL3ZV6EB2E7YKLKWSDN2CWEQHLK4G5KDJF65YEMQXQQDIB37XMFAWV`](https://stellar.expert/explorer/testnet/contract/CDVL3ZV6EB2E7YKLKWSDN2CWEQHLK4G5KDJF65YEMQXQQDIB37XMFAWV)
+- **BlackHole Burn Pit (`451 B`, 0 withdraw fns):** [`CBR2UIBSGVOYU5RXOLELPPASJVGDAT7RTAZEYXZWIP424BO5ZQOZUY7F`](https://stellar.expert/explorer/testnet/contract/CBR2UIBSGVOYU5RXOLELPPASJVGDAT7RTAZEYXZWIP424BO5ZQOZUY7F)
 
-![ScorchedEarth Keynote](web/public/poster.jpg)
-
----
-
-## Live Links & Verified On-Chain Proofs
-
-| Artifact | Live Link |
-|---|---|
-| **Live Web App (Interactive Duel + Mainnet X-Ray)** | https://scorched-earth-eosin.vercel.app |
-| **1080p Demo Video (Unlisted YouTube)** | https://youtu.be/goL_m-VFKnY |
-| **DoraHacks BUIDL (`Stellar Hacks: Full Orbit`)** | https://dorahacks.io/build/56315 |
-| **ScorchedEarth Contract (24,810 B · 15 fns)** | [`CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2`](https://stellar.expert/explorer/testnet/contract/CCQJ6MNTV3ZAIWKCNXNZ5GM4WWO73QD2IHZO2F77VFFGGW7JDH4FINW2) |
-| **Immutable BlackHole Burn Pit (451 B · 0 withdraw fns)** | [`CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O`](https://stellar.expert/explorer/testnet/contract/CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O) |
-| **Genesis Proof A: Rational 80/20 Capitulation (16 XLM Saved / 4 XLM Bounty)** | [`3cb090179e91...205426419`](https://stellar.expert/explorer/testnet/tx/3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419) |
-| **Genesis Proof B: Defiant Hacker 99% BlackHole Burn (9.90 XLM Trapped Forever)** | [`352b36eefc83...5cc4c6692`](https://stellar.expert/explorer/testnet/tx/352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692) |
+> **What is new in v2.0?** ScorchedEarth v2.0 eliminates the biggest institutional adoption barrier of classic MAD custody ("CFOs won't burn 99% of regulated USDC/RWA") by introducing **Zero-Burn Compliance Sinks** (0% burned while preserving the exact `20% > 0%` SPNE), a native Soroban **`MadSmartAccount` (`CustomAccountInterface::__check_auth`)**, and **Protocol 30 native `CAP-87` NIST FIPS-204 ML-DSA-65 Quantum-Safe Cold Guardian Disarm** (`env.crypto().ml_dsa_65_verify`).
 
 ---
 
-## The Core Problem: Single-Key Extinction
+## Core Architecture (3 Deployed Protocol 30 Contracts)
 
-Every hot wallet on earth (CEX hot wallets, automated treasury bots, individual wallets) suffers from a binary cliff: if the Ed25519 hot key leaks for 5 seconds, **100% of funds disappear**. Traditional social recovery or timelocks fail because an attacker holding the signing key can race or grief withdrawals, and humans cannot credibly threaten to burn their own money.
-
-## The First-Principles Invention: Credible Game-Theoretic Deterrence
-
-**ScorchedEarth** removes the human from the nuclear trigger and makes **80% victim recovery the unique Subgame Perfect Nash Equilibrium (SPNE)**:
-
-1. **Honest Day-to-Day Spend (`withdraw_honest_with_2fa`)**: Hot Ed25519 signature + off-chain Lamport/SHA-256 hash-chain 2FA preimage (`SHA-256(p) == auth_commit`) executes instantaneously in 1 TX and rotates `auth_commit`.
-2. **Stolen Key Without 2FA (`initiate_unverified_escape`)**: If an attacker steals the hot key without the victim's off-chain 2FA device, any withdrawal attempt seals the vault into `MadArmed` and opens a short capitulation window.
-3. **Unique Nash Equilibrium (`accept_capitulation` vs `detonate_burn_pit`)**:
-   - **Option A — Capitulate (Rational Choice):** Attacker signs `accept_capitulation()` → atomic split sends **80% to Victim's immutable Cold Safe Haven** and **20% clean white-hat bounty to Hacker**, `0%` burned.
-   - **Option B — Defy / Wait (Credible Deterrent):** Once the window expires, **any permissionless third-party Detonator Bot** calls `detonate_burn_pit()` to earn a **1% guaranteed profit**, permanently incinerating **99% into the immutable 451-byte `BlackHole` contract** (zero withdraw functions, zero admin, zero upgrade path) and leaving the hacker with **`0%`**.
-   - Because `20% > 0%` strictly dominates defiance, every rational attacker capitulates automatically — converting `100%` catastrophic theft into `80%` automatic capital recovery.
+1. **Rational `80/20` Capitulation vs. Credible Deterrent (`ScorchedEarth v2.0`):**
+   - Honest spends with Ed25519 + off-chain SHA-256 2FA preimage clear instantaneously in 1 TX.
+   - A stolen hot key attempting escape without 2FA arms `MadArmed`.
+   - **Outcome A (Subgame-Perfect Nash Equilibrium):** Rational attacker calls `accept_capitulation` -> `80%` returns atomically to victim's `cold_safe_haven`, `20%` white-hat bounty goes to attacker (`0%` lost).
+   - **Outcome B (Zero-Burn Institutional Compliance Sink OR Classic BlackHole):** If attacker stalls, ANY permissionless detonator bot earns `1%` guaranteed fee by sweeping `99%` into either the immutable `451 B` `BlackHole` (`SinkMode::BlackHole`) OR an institutional time-locked insurance sink (`SinkMode::TimelockedInsuranceSink` — `0%` burned, attacker still gets strictly `0%`!).
+2. **Protocol 30 Native `CAP-87` ML-DSA-65 Quantum-Safe Cold Guardian:**
+   - Offline 1,952-byte FIPS-204 ML-DSA-65 public keys verify real 3,309-byte post-quantum signatures natively via `env.crypto().ml_dsa_65_verify` to disarm armed vaults and rotate 2FA commits even if classical Ed25519 + 2FA are lost.
+3. **Native Soroban Smart Account (`MadSmartAccount::__check_auth`):**
+   - Brings MAD custody to the Soroban account abstraction layer so DeFi protocols interact with a standard smart account guarded by `HotWith2FA`, emergency compromise freeze, and `CAP-87` ML-DSA-65 recovery.
 
 ---
 
-## Architecture & Verification
+## Live Protocol 30 Testnet Proof Receipts
 
-- **`contracts/black_hole/`** — 451-byte immutable burn pit (`is_black_hole() -> true`, zero withdraw/upgrade functions).
-- **`contracts/scorched_earth/`** — 24,810-byte MAD Custody engine (`15` exported functions, native Soroban `env.crypto().ed25519_verify()` + `sha256` hash-chain 2FA + on-chain `audit_solvency()`).
-- **`16 / 16` Rust Unit & Adversarial Tests PASS** (`cargo test --workspace`, `0` warnings).
-- **`detonator/scorched-detonator.mjs`** — Autonomous permissionless Detonator Bot (`0`-key dry-run or `--live` execution).
-- **`scripts/verify-live.mjs`** — Zero-key independent live auditor confirming `is_black_hole() == true`, `live_balance == total_accounted`, and `9.90 XLM` permanently trapped in `BlackHole`.
-- **`web/`** — Interactive "YOU ARE THE HACKER" Live Protocol 30 Duel Arena, Live Stellar Public Mainnet Single-Key Extinction X-Ray (`horizon.stellar.org` + embeddable SVG badges), and 7/7 Live Adversarial Attack Lab.
-
----
-
-## Security & Game-Theory FAQ
-
-- **What if an attacker is an irrational saboteur (prefers destroying 99% over earning 20%)?**
-  `ScorchedEarth` includes `disarm_with_cold_guardian()`, allowing the victim's immutable cold safe haven key to cancel an armed vault and recover **100%** inside the countdown window before any Detonator Bot can fire. For financially motivated attackers (covering >95% of real CEX/DeFi hot-key compromises), `20% > 0%` is a strict Subgame Perfect Nash Equilibrium.
-- **How does the 1-Click Judge Demo work without installing Freighter?**
-  The web console uses a dedicated Testnet-only relayer to broadcast real Soroban Protocol 30 transactions (`accept_capitulation`, `detonate_burn_pit`, `initiate_unverified_escape`) verifiable directly on Stellar Expert.
+| Proof | Ledger | Stellar Expert TX |
+| --- | --- | --- |
+| **Vault #1:** Rational hacker capitulates -> `16 XLM` (80%) Victim / `4 XLM` (20%) Hacker | `#6432449` | [`eb89368a...08c2e0f`](https://stellar.expert/explorer/testnet/tx/eb89368a6ae79c36a3fe02e4bb52c4cfe065021c8b90ee2c3813a941708c2e0f) |
+| **Vault #2:** Defiant hacker -> Detonator Bot burns `9.90 XLM` into `451 B` BlackHole | `#6432453` | [`4c4cc178...1eddfad`](https://stellar.expert/explorer/testnet/tx/4c4cc17883b21a8ef40f0f8acc794cf116fafbf2020bf2badea02786e1eddfad) |
+| **v2.0 Vault #6:** Zero-Burn Institutional Compliance Sink locks `19.80 XLM` (`0%` burned, `0%` hacker!) | `#6432461` | [`632e37fa...3969ea5`](https://stellar.expert/explorer/testnet/tx/632e37fa93dd8a2b5ad8920b3dd7a2f3cce6e5a45cb0fc13f52987c6a3969ea5) |
+| **v2.0 Vault #7:** Live `CAP-87` NIST FIPS-204 ML-DSA-65 (`3,309 B`) Cold Guardian DISARM | `#6432464` | [`408998b7...aacb1af`](https://stellar.expert/explorer/testnet/tx/408998b7f4355472d6d99d2237e6cc099e218683b7cc2b0f821028779aacb1af) |
+| **v2.0 `MadSmartAccount`:** Emergency MAD Freeze via `__check_auth` contract | `#6432465` | [`16c3a0d0...a4a1309`](https://stellar.expert/explorer/testnet/tx/16c3a0d0a11b490ebd4d33e3a6996d90f090ce5d4769173d33bfe3fbea4a1309) |
+| **v2.0 `MadSmartAccount`:** Disarmed live via Native Protocol 30 `CAP-87` ML-DSA-65! | `#6432466` | [`00003d6a...0cf495d`](https://stellar.expert/explorer/testnet/tx/00003d6a52dfdf4bf154ca1b5c98eb8a8b47c5f93057b45015534080a0cf495d) |
 
 ---
 
-## Quick Reproduction
+## Independent Clone & Verify (Zero Private Keys Required)
 
 ```bash
-# 1. Run all 16 Rust unit & adversarial tests
+# 1. Run all 23 Rust contract & adversarial tests across all 3 crates (0 warnings)
 cargo test --workspace
 
-# 2. Zero-key live audit against Stellar Protocol 30 Testnet
-cd scripts && node verify-live.mjs
+# 2. Build all 3 optimized Protocol 30 Soroban WASMs
+stellar contract build
 
-# 3. Run permissionless Detonator Bot in zero-key dry-run mode
-cd detonator && node scorched-detonator.mjs
+# 3. Audit live Testnet state, CAP-87 disarms, Compliance Sink & 0-stroop solvency drift
+node scripts/verify-live.mjs
+
+# 4. Launch the Next.js interactive dashboard
+cd web && npm install && npm run build && npm run dev
 ```
+
+See [`AGENTS.md`](./AGENTS.md) for machine-readable verification instructions.

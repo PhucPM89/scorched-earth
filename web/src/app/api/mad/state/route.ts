@@ -15,7 +15,12 @@ export const dynamic = "force-dynamic";
 
 const server = new rpc.Server(DEPLOYMENT.rpcUrl);
 
-async function simRead(contractId: string, method: string, args: ReturnType<typeof nativeToScVal>[], sourceAcc: Awaited<ReturnType<typeof server.getAccount>>) {
+async function simRead(
+  contractId: string,
+  method: string,
+  args: ReturnType<typeof nativeToScVal>[],
+  sourceAcc: Awaited<ReturnType<typeof server.getAccount>>
+) {
   const tx = new TransactionBuilder(sourceAcc, {
     fee: "10000",
     networkPassphrase: Networks.TESTNET,
@@ -35,18 +40,19 @@ export async function GET() {
     const sourceAcc = await server.getAccount(DEPLOYMENT.detonatorAddress);
     const seId = DEPLOYMENT.contracts.scorchedEarth;
     const bhId = DEPLOYMENT.contracts.blackHole;
+    const maId = DEPLOYMENT.contracts.madAccount;
 
-    const [isBlackHole, stats, solvency] = await Promise.all([
+    const [isBlackHole, stats, solvency, madAcct] = await Promise.all([
       simRead(bhId, "is_black_hole", [], sourceAcc),
       simRead(seId, "get_stats", [], sourceAcc),
       simRead(seId, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
+      simRead(maId, "get_state", [], sourceAcc),
     ]);
 
     const totalVaults = Number(stats.vault_count || 0);
-    // Fetch up to latest 14 vaults (always include vaults 1..5 plus latest spawned)
     const idsToFetch = new Set<number>();
-    for (let i = 1; i <= Math.min(5, totalVaults); i++) idsToFetch.add(i);
-    for (let i = Math.max(1, totalVaults - 8); i <= totalVaults; i++) idsToFetch.add(i);
+    for (let i = 1; i <= Math.min(7, totalVaults); i++) idsToFetch.add(i);
+    for (let i = Math.max(1, totalVaults - 6); i <= totalVaults; i++) idsToFetch.add(i);
     const sortedIds = Array.from(idsToFetch).sort((a, b) => a - b);
 
     const vaultRows = await Promise.all(
@@ -59,6 +65,8 @@ export async function GET() {
           label: String(v.label || `Vault #${v.id}`),
           status: VAULT_STATUS_NAMES[statusNum] || `Unknown(${statusNum})`,
           statusCode: statusNum,
+          sinkMode: Number(v.sink_mode || 0) === 1 ? "Zero-Burn Compliance Sink" : "BlackHole Burn",
+          hasPqGuardian: Boolean(v.pq_guardian_pk),
           amountXlm: Number(v.balance) / 1e7,
           hackerBountyBps: Number(v.hacker_bounty_bps),
           botRewardBps: Number(v.detonator_fee_bps),
@@ -77,27 +85,38 @@ export async function GET() {
 
     const recoveredXlm = Number(stats.total_recovered_stroops || 0) / 1e7;
     const incineratedXlm = Number(stats.total_incinerated_stroops || 0) / 1e7;
+    const complianceLockedXlm = Number(stats.total_compliance_stroops || 0) / 1e7;
     const botFeesXlm = Number(stats.total_detonator_fees_stroops || 0) / 1e7;
     const exactBountyXlm = vaultRows.reduce((acc, v) => acc + (v.lastBountyXlm || 0), 0);
 
     return NextResponse.json({
+      version: DEPLOYMENT.version,
       network: DEPLOYMENT.network,
       rpcUrl: DEPLOYMENT.rpcUrl,
       ledgerSequence: Number(stats.ledger_sequence || solvency.ledger_sequence || 0),
       contracts: {
         blackHole: bhId,
         scorchedEarth: seId,
+        madAccount: maId,
         xlmSac: DEPLOYMENT.xlmSacAddress,
+      },
+      madAccountState: {
+        contractId: maId,
+        madFrozen: Boolean(madAcct.mad_frozen),
+        authNonce: Number(madAcct.auth_nonce || 0),
+        pqGuardianKeyBytes: Buffer.from(madAcct.pq_cold_guardian_pk || []).length,
       },
       stats: {
         totalVaults,
         capitulatedCount: Number(stats.total_capitulations || 0),
         detonatedCount: Number(stats.total_detonations || 0),
         honestWithdrawCount: 0,
-        disarmedCount: 0,
+        disarmedCount: Number(stats.total_pq_disarms || 0),
         totalRescuedXlm: recoveredXlm,
         totalWhitehatBountyXlm: exactBountyXlm,
         totalIncineratedXlm: incineratedXlm,
+        totalComplianceLockedXlm: complianceLockedXlm,
+        totalPqDisarms: Number(stats.total_pq_disarms || 0),
         totalBotRewardsXlm: botFeesXlm,
       },
       solvency: {
