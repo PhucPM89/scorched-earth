@@ -1,29 +1,32 @@
-# ScorchedEarth v2.0 — Institutional MAD Custody, Zero-Burn Compliance Sinks & CAP-87 Quantum Cold Guardians on Stellar Protocol 30
+# ScorchedEarth v3.0 — 3-Tier Quantum-Hardened Passkey Smart Account (secp256r1 + Ed25519 + CAP-87 ML-DSA-65) & SEAL-911 Legal Safe-Harbor on Stellar Protocol 30
 
 **Live Production App:** https://scorched-earth-eosin.vercel.app  
 **Demo Video:** https://youtu.be/goL_m-VFKnY  
 **GitHub Repository:** https://github.com/PhucPM89/scorched-earth  
 **Live Protocol 30 Contracts:**
-- `ScorchedEarth v2.0` (`30,396 B` WASM · 19 fns): `CCMHP6I564PTP5BMIDBG7YWJX6US6EW6NKEMNJGKA2WSPLZVC7VVA657`
-- `MadSmartAccount v2.0` (`12,237 B` WASM · `CustomAccountInterface::__check_auth` with atomic 1-time 2FA rotation): `CBCHNFU63P4VNNDBJF2CYSVZ66TPPGNZXGSVEPWQBTZHISXA7DMVLMI5`
-- `BlackHole` (`451 B` WASM · 0 withdraw fns): `CBX4BU2B4HV2JTRQYOA2ZEFT63GJFSQT34VN43NWLMCWJJKN4OJ7ZILB`
+- `ScorchedEarth v3.0` (`39,427 B` WASM · 28 fns): `CBG3FPXWBL53EUQML37F3DQEKC53EQFQ6VCCV43ZPO3LXPQMCFOANQ2E`
+- `MadSmartAccount v3.0` (`13,991 B` WASM · 3-Tier `CustomAccountInterface::__check_auth`): `CBANSCNVDBWMHUIIDKTDYUY6DKCHIQUHLP4WAHVE3WF6KKVBUTF3AYXC`
+- `BlackHole` (`451 B` WASM · 0 withdraw fns): `CCGSMVA32VCGHSR4U2YHF4HLYFFMLXXEOVQEEO74JTZGXMVOZGJFBLN7`
 
 ## Problem Statement
-Hot wallets suffer binary single-key extinction: one leaked Ed25519 key drains 100% of funds. Meanwhile, pure burn-based Mutually Assured Destruction (MAD) cannot be adopted by regulated institutions holding USDC or RWA treasuries because CFOs cannot burn 99% of customer assets.
+Hot wallets suffer binary single-key extinction: one leaked Ed25519 key drains 100% of funds. Meanwhile, naive hash-preimage 2FA leaks reusable preimages in the mempool, pure burn-based MAD destroys institutional assets, and paying unscreened hackers 20% ransom directly violates OFAC/AML regulations.
 
-## Architecture & First-Principles Breakthrough (ScorchedEarth v2.0)
-1. **Zero-Burn Institutional Compliance Sink Mode (`SinkMode::TimelockedInsuranceSink`):** Preserves the exact `20% > 0%` Subgame-Perfect Nash Equilibrium with **0% burned** — if an attacker defies capitulation, permissionless detonator bots earn `1%` to sweep `99%` into a time-locked institutional insurance sink (hacker still receives strictly `0%`!).
-2. **Protocol 30 Native `CAP-87` NIST FIPS-204 ML-DSA-65 Cold Guardian:** Verifies real 3,309-byte post-quantum signatures natively via `env.crypto().ml_dsa_65_verify` to disarm armed vaults and rotate 2FA hash-chains even if classical keys are compromised.
-3. **Native Soroban `MadSmartAccount` (`CustomAccountInterface::__check_auth`):** Enforces `HotWith2FA` fast-path DeFi authorization with **atomic one-time preimage rotation inside `__check_auth`** (preventing replay from TX history), emergency compromise freeze, and `CAP-87` ML-DSA-65 recovery.
+## Architecture & First-Principles Breakthroughs (ScorchedEarth v3.0)
+1. **Zero-Mempool-Leak 3-Tier `MadSmartAccount::__check_auth` (`secp256r1` + `Ed25519` + `CAP-87 ML-DSA-65`):**
+   - **Tier 1 (Daily DeFi):** `Hot Ed25519` + **Native Hardware Passkey (`env.crypto().secp256r1_verify`)** signing the exact 32-byte `signature_payload` — **0 reusable secrets ever enter the mempool** and **read-only zero footprint contention**!
+   - **Tier 2 (Compromise Freeze Trap):** Leaked hot-key proof freezes all classical spends atomically.
+   - **Tier 3 (Post-Quantum Recovery):** **Protocol 30 Native CAP-87 NIST FIPS-204 `ML-DSA-65`** Cold Guardian disarms AND atomically rotates Hot Ed25519 + secp256r1 Passkey + 2FA!
+2. **SEAL-911 Legal Whitehat Safe-Harbor Escrow (`accept_safe_harbor_return`, `approve_safe_harbor_bounty`, `reject_sanctioned_bounty`):** 100% OFAC-compliant! Immediately returns 90% to Cold Safe Haven and locks the 10% legal Whitehat Bounty in on-chain compliance escrow until CAP-87 `ML-DSA-65` attests clean screening (or redirects 100% of sanctioned claims to `compliance_sink`).
+3. **Zero-Burn Institutional Compliance Sink (`SinkMode::TimelockedInsuranceSink`):** Preserves strict `10% > 0%` Nash equilibrium with **0% burned** — defiant attackers get `0%` while 99% sweeps to institutional insurance recovery.
 
 ## Verified Live Protocol 30 Testnet Proofs
-- **Rational 80/20 Capitulation (Ledger `#6432796`):** `https://stellar.expert/explorer/testnet/tx/8e6e0bff5ecc11bdc6d2314bb58792cb4140d85ed6f84983329ef264f7f11d44`
-- **Classic 99% BlackHole Burn (Ledger `#6432800`):** `https://stellar.expert/explorer/testnet/tx/53374b53303014ffba911e5a95d9a7d6acf5ce7231c01b0b18dd36e826767060`
-- **Zero-Burn Institutional Compliance Sink Lock (Ledger `#6432808`):** `https://stellar.expert/explorer/testnet/tx/ef64c3d52bbd2bdc153b37211fa7ee6f365f84da7db490ffb61a2d348c725ed1`
-- **Live `CAP-87` ML-DSA-65 Cold Guardian Vault Disarm (Ledger `#6432811`):** `https://stellar.expert/explorer/testnet/tx/2c5061c4799e066b9ccc2b0bca238c7591e7e842fbd077c644325bb55ee3261a`
-- **Live `MadSmartAccount::__check_auth` CAP-87 Disarm (Ledger `#6432813`):** `https://stellar.expert/explorer/testnet/tx/b37701c74533e53a8b2d5f01930f7ab8d0ffaf99d1537ec69dd57839d1ecb23a`
+- **v3.0 LIVE Zero-Mempool-Leak Native `secp256r1` Passkey Withdrawal (5.00 XLM, 0 Preimage On-Chain, Ledger `#6433402`):** `https://stellar.expert/explorer/testnet/tx/521ad13d37cea9801205fbb107f240667cdc5aa38eaa3097b74b2c2da6b209bc`
+- **v3.0 LIVE SEAL-911 Safe-Harbor Return (18 XLM Cold Safe Haven + 2 XLM Compliance Escrow, Ledger `#6433404`):** `https://stellar.expert/explorer/testnet/tx/1c3a84ea9e09e3e56b63ac55b35658adceca996636499bebf85ef8a3d1bf8d67`
+- **v3.0 LIVE CAP-87 `ML-DSA-65` Clean-Screening Release of 2.00 XLM Legal Whitehat Bounty (Ledger `#6433405`):** `https://stellar.expert/explorer/testnet/tx/bae37fdb707dab213e3e744262cf89b65c5ccf42be9d359f1c4c3be20645f6e1`
+- **v3.0 LIVE `MadSmartAccount::__check_auth` CAP-87 Disarm & Passkey Rotation (Ledger `#6433407`):** `https://stellar.expert/explorer/testnet/tx/ba17e2aa0c74d65e3fbd88fd95c010e7d8e953a13d10bb0bc0de10d4bc98e7a2`
+- **Zero-Burn Institutional Compliance Sink Lock — 19.80 XLM (Ledger `#6433396`):** `https://stellar.expert/explorer/testnet/tx/0f1c7742e90907de6f4ce2901490d80b5b4f68ece0c24f85a5b9eec1d2670d9c`
 
 ## Verification Suite
-- `cargo test --workspace` -> **23/23 PASS** across 3 crates (`0` warnings)
-- `cd scripts && npm install && cd .. && node scripts/verify-live.mjs` -> **100% PASS** (`0` stroops solvency drift)
-- Live Web App (`https://scorched-earth-eosin.vercel.app`) -> Interactive Hacker Duel, Mainnet CEX X-Ray, **9/9 Live On-Chain Attack Lab**, and 3-Contract Solvency Auditor
+- `cargo test --workspace` -> **31/31 PASS** across 3 crates (`0` warnings)
+- `cd scripts && npm install && cd .. && node scripts/verify-live.mjs` -> **100% PASS** (`0` stroops solvency drift, `40.00/40.00 XLM`)
+- Live Web App (`https://scorched-earth-eosin.vercel.app`) -> Interactive Duel Arena, Mainnet CEX X-Ray, **Live On-Chain Attack Lab**, and 3-Contract Solvency Auditor

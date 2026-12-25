@@ -1,11 +1,11 @@
-# ScorchedEarth v2.0 — Institutional MAD Custody, Zero-Burn Compliance Sinks & CAP-87 Quantum Cold Guardians on Stellar Protocol 30
+# ScorchedEarth v3.0 — Institutional MAD Custody, Zero-Burn Compliance Sinks & CAP-87 Quantum Cold Guardians on Stellar Protocol 30
 
 **Live Production App:** [https://scorched-earth-eosin.vercel.app](https://scorched-earth-eosin.vercel.app)  
 **Keynote Demo Video:** [https://youtu.be/goL_m-VFKnY](https://youtu.be/goL_m-VFKnY)  
 **Live Protocol 30 Contracts:**
-- **ScorchedEarth v2.0 (`30,396 B`, 19 fns):** [`CCMHP6I564PTP5BMIDBG7YWJX6US6EW6NKEMNJGKA2WSPLZVC7VVA657`](https://stellar.expert/explorer/testnet/contract/CCMHP6I564PTP5BMIDBG7YWJX6US6EW6NKEMNJGKA2WSPLZVC7VVA657)
-- **MadSmartAccount v2.0 (`12,237 B`, `CustomAccountInterface::__check_auth` with atomic 1-time 2FA rotation):** [`CBCHNFU63P4VNNDBJF2CYSVZ66TPPGNZXGSVEPWQBTZHISXA7DMVLMI5`](https://stellar.expert/explorer/testnet/contract/CBCHNFU63P4VNNDBJF2CYSVZ66TPPGNZXGSVEPWQBTZHISXA7DMVLMI5)
-- **BlackHole Burn Pit (`451 B`, 0 withdraw fns):** [`CBX4BU2B4HV2JTRQYOA2ZEFT63GJFSQT34VN43NWLMCWJJKN4OJ7ZILB`](https://stellar.expert/explorer/testnet/contract/CBX4BU2B4HV2JTRQYOA2ZEFT63GJFSQT34VN43NWLMCWJJKN4OJ7ZILB)
+- **ScorchedEarth v3.0 (`30,396 B`, 19 fns):** [`CBG3FPXWBL53EUQML37F3DQEKC53EQFQ6VCCV43ZPO3LXPQMCFOANQ2E`](https://stellar.expert/explorer/testnet/contract/CBG3FPXWBL53EUQML37F3DQEKC53EQFQ6VCCV43ZPO3LXPQMCFOANQ2E)
+- **MadSmartAccount v2.0 (`12,237 B`, `CustomAccountInterface::__check_auth` with atomic 1-time 2FA rotation):** [`CBANSCNVDBWMHUIIDKTDYUY6DKCHIQUHLP4WAHVE3WF6KKVBUTF3AYXC`](https://stellar.expert/explorer/testnet/contract/CBANSCNVDBWMHUIIDKTDYUY6DKCHIQUHLP4WAHVE3WF6KKVBUTF3AYXC)
+- **BlackHole Burn Pit (`451 B`, 0 withdraw fns):** [`CCGSMVA32VCGHSR4U2YHF4HLYFFMLXXEOVQEEO74JTZGXMVOZGJFBLN7`](https://stellar.expert/explorer/testnet/contract/CCGSMVA32VCGHSR4U2YHF4HLYFFMLXXEOVQEEO74JTZGXMVOZGJFBLN7)
 
 ---
 
@@ -33,7 +33,7 @@
 ## Independent Clone & Verify (Zero Private Keys Required)
 
 ```bash
-# 1. Run all 23 Rust contract & adversarial tests across all 3 crates (0 warnings)
+# 1. Run all 31 Rust contract & adversarial tests across all 3 crates (0 warnings)
 cargo test --workspace
 
 # 2. Build all 3 optimized Protocol 30 Soroban WASMs

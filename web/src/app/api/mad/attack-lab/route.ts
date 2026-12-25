@@ -297,6 +297,54 @@ export async function POST() {
       });
     }
 
+    // 10. Exploit #9 (v3.0): Unbound secp256r1 Hardware Passkey Withdrawal Spoof on Vault #4
+    {
+      const sim = await simulateCall(
+        seId,
+        "withdraw_honest_passkey",
+        [
+          u64(4),
+          addr(DEPLOYMENT.hackerDestAddress),
+          i128(10_000_000),
+          bytes(Buffer.alloc(64, 0x11)),
+          bytes(Buffer.alloc(64, 0x22)),
+        ],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#23");
+      results.push({
+        id: "v3-unbound-passkey-spoof",
+        title: "Exploit #9 (v3.0): Spoof Native secp256r1 Hardware Passkey Withdraw on Unbound Vault #4",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::PasskeyNotBound (#23)",
+        passed: blocked,
+        detail: "Zero-mempool-leak secp256r1 Passkey withdrawal path rejects vaults without an explicitly bound 65-byte SEC1 P-256 device key.",
+        errorCode: err,
+      });
+    }
+
+    // 11. Exploit #10 (v3.0): Double-Settle Already-Cleared SEAL-911 Safe-Harbor Escrow on Vault #8
+    {
+      const sim = await simulateCall(
+        seId,
+        "approve_safe_harbor_bounty",
+        [u64(8), bytes(Buffer.alloc(3309, 0xbb))],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      const blocked = !rpc.Api.isSimulationSuccess(sim) && err.includes("#25");
+      results.push({
+        id: "v3-safe-harbor-double-settle",
+        title: "Exploit #10 (v3.0): Replay CAP-87 Approval on Already-Settled SEAL-911 Safe-Harbor Vault #8",
+        category: "EXPLOIT",
+        expected: "Reject with MadError::SafeHarborAlreadySettled (#25)",
+        passed: blocked,
+        detail: "Once CAP-87 ML-DSA-65 attests SEAL-911 clean settlement and releases the 10% legal Whitehat Bounty, replaying settlement is blocked atomically.",
+        errorCode: err,
+      });
+    }
+
     const passedCount = results.filter((r) => r.passed).length;
 
     return NextResponse.json({

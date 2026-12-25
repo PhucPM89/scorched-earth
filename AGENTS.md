@@ -1,6 +1,6 @@
-# ScorchedEarth v2.0 — Engineering & Verification Guide
+# ScorchedEarth v3.0 — Engineering & Verification Guide
 
-This repository contains **ScorchedEarth v2.0**, a Stellar Protocol 30 (Soroban SDK `30.1.0`) Mutually Assured Destruction (MAD) smart-custody suite consisting of three Soroban contracts:
+This repository contains **ScorchedEarth v3.0**, a Stellar Protocol 30 (Soroban SDK `30.1.0`) Mutually Assured Destruction (MAD) smart-custody suite consisting of three Soroban contracts:
 1. **`contracts/scorched_earth/`** — MAD Custody Vaults supporting:
    - Rational `80/20` Capitulation SPNE (`accept_capitulation`)
    - Classic `99%` BlackHole Incineration (`SinkMode::BlackHole`)
@@ -11,7 +11,7 @@ This repository contains **ScorchedEarth v2.0**, a Stellar Protocol 30 (Soroban 
 
 ## Quick Verification Commands
 
-### 1. Run all 23 Rust contract & adversarial tests across all 3 workspace crates
+### 1. Run all 31 Rust contract & adversarial tests across all 3 workspace crates
 ```bash
 cargo test --workspace
 ```

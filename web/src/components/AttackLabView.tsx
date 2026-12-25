@@ -51,10 +51,10 @@ export default function AttackLabView() {
             Live Protocol 30 Soroban Adversarial Simulation
           </div>
           <h2 className="text-2xl font-bold text-white tracking-tight">
-            Adversarial Attack Lab (9/9 Live On-Chain Guards)
+            Adversarial Attack Lab (11/11 Live On-Chain Guards)
           </h2>
           <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
-            Every exploit below executes directly against the live deployed ScorchedEarth v2.0 Soroban contract on Stellar Testnet via RPC simulation — verifying 2FA isolation, Ed25519 traps, Zero-Burn Compliance Sink guards, and CAP-87 ML-DSA-65 Cold Guardian boundaries.
+            Every exploit below executes directly against the live deployed ScorchedEarth v3.0 Soroban contract on Stellar Testnet via RPC simulation — verifying 2FA isolation, Ed25519 traps, Zero-Burn Compliance Sink guards, and CAP-87 ML-DSA-65 Cold Guardian boundaries.
           </p>
         </div>
 
@@ -64,7 +64,7 @@ export default function AttackLabView() {
           className="px-5 py-3 rounded-xl bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 transition-all disabled:opacity-50"
         >
           <Play className={`w-4 h-4 ${running ? "animate-pulse" : ""}`} />
-          {running ? "Firing 9 Live Simulations..." : "Run Live 9-Vector Attack Suite"}
+          {running ? "Firing 9 Live Simulations..." : "Run Live 11-Vector Attack Suite"}
         </button>
       </div>
 
@@ -131,7 +131,7 @@ export default function AttackLabView() {
       ) : (
         <div className="obsidian-card p-8 text-center">
           <p className="text-sm text-zinc-400">
-            Click <strong className="text-white">Run Live 9-Vector Attack Suite</strong> to simulate 1 honest solvency audit + 8 live adversarial exploits (including Zero-Burn Compliance &amp; CAP-87 PQ Guardian guards) directly against Protocol 30 Soroban Testnet RPC.
+            Click <strong className="text-white">Run Live 11-Vector Attack Suite</strong> to simulate 1 honest solvency audit + 8 live adversarial exploits (including Zero-Burn Compliance &amp; CAP-87 PQ Guardian guards) directly against Protocol 30 Soroban Testnet RPC.
           </p>
         </div>
       )}

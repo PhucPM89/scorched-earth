@@ -702,3 +702,206 @@ fn test_22_v2_multi_asset_sep41_independent_solvency() {
     assert!(sol_usdc.is_solvent && sol_usdc.total_accounted == 400_000_000);
     assert_eq!(h.mad.get_vault(&v_usdc).token, usdc_id);
 }
+
+// ============================================================================
+// SCORCHED EARTH v3.0 TESTS — SECP256R1 PASSKEY & SEAL-911 LEGAL SAFE-HARBOR
+// ============================================================================
+
+fn gen_p256_key(env: &Env, seed: [u8; 32]) -> (BytesN<65>, p256::ecdsa::SigningKey) {
+    let sk = p256::ecdsa::SigningKey::from_slice(&seed).expect("p256 sk");
+    let uncompressed = sk.verifying_key().to_encoded_point(false);
+    let mut arr = [0u8; 65];
+    arr.copy_from_slice(uncompressed.as_bytes());
+    (BytesN::from_array(env, &arr), sk)
+}
+
+fn sign_p256_digest(env: &Env, sk: &p256::ecdsa::SigningKey, digest: &BytesN<32>) -> BytesN<64> {
+    use p256::ecdsa::signature::hazmat::PrehashSigner;
+    let sig: p256::ecdsa::Signature = sk.sign_prehash(&digest.to_array()).expect("p256 sign");
+    let norm = sig.normalize_s().unwrap_or(sig);
+    let mut arr = [0u8; 64];
+    arr.copy_from_slice(&norm.to_bytes());
+    BytesN::from_array(env, &arr)
+}
+
+#[test]
+fn test_23_v3_passkey_secp256r1_bind_and_zero_mempool_leak_withdraw() {
+    let h = setup();
+    let vid = create_default_vault(&h, 200_000_000);
+    let dest = Address::generate(&h.env);
+    let (p256_pk, p256_sk) = gen_p256_key(&h.env, [0x51u8; 32]);
+
+    assert!(h.mad.bind_passkey_p256(&vid, &p256_pk, &h.preimage1, &h.commit2));
+    assert_eq!(h.mad.get_passkey_p256(&vid), Some(p256_pk));
+
+    let digest = h.mad.preview_passkey_withdraw_hash(&vid, &dest, &50_000_000);
+    let p256_sig = sign_p256_digest(&h.env, &p256_sk, &digest);
+    let hot_sig = sign_bytes(&h.env, &h.hot_sk, &Bytes::from_slice(&h.env, &digest.to_array()));
+
+    let rem = h.mad.withdraw_honest_passkey(&vid, &dest, &50_000_000, &p256_sig, &hot_sig);
+    assert_eq!(rem, 150_000_000);
+    assert_eq!(h.token.balance(&dest), 50_000_000);
+    assert_eq!(h.mad.get_stats().total_passkey_withdraws, 1);
+    assert!(h.mad.audit_solvency(&h.token_id).is_solvent);
+}
+
+#[test]
+fn test_24_v3_attack_unbound_passkey_and_bad_prefix_rejected() {
+    let h = setup();
+    let vid = create_default_vault(&h, 100_000_000);
+    let dest = Address::generate(&h.env);
+
+    // Invalid prefix (!= 0x04)
+    assert_eq!(
+        h.mad.try_bind_passkey_p256(&vid, &BytesN::from_array(&h.env, &[0x02u8; 65]), &h.preimage1, &h.commit2),
+        Err(Ok(MadError::InvalidPasskeyPubkey))
+    );
+    // Withdraw before binding passkey
+    assert_eq!(
+        h.mad.try_withdraw_honest_passkey(
+            &vid,
+            &dest,
+            &10_000_000,
+            &BytesN::from_array(&h.env, &[0u8; 64]),
+            &BytesN::from_array(&h.env, &[0u8; 64]),
+        ),
+        Err(Ok(MadError::PasskeyNotBound))
+    );
+}
+
+#[test]
+#[should_panic]
+fn test_25_v3_attack_forged_passkey_signature_traps_host() {
+    let h = setup();
+    let vid = create_default_vault(&h, 100_000_000);
+    let dest = Address::generate(&h.env);
+    let (p256_pk, _) = gen_p256_key(&h.env, [0x61u8; 32]);
+    let (_, wrong_p256_sk) = gen_p256_key(&h.env, [0x62u8; 32]);
+
+    h.mad.bind_passkey_p256(&vid, &p256_pk, &h.preimage1, &h.commit2);
+    let digest = h.mad.preview_passkey_withdraw_hash(&vid, &dest, &10_000_000);
+    let bad_p256_sig = sign_p256_digest(&h.env, &wrong_p256_sk, &digest);
+    let hot_sig = sign_bytes(&h.env, &h.hot_sk, &Bytes::from_slice(&h.env, &digest.to_array()));
+
+    h.mad.withdraw_honest_passkey(&vid, &dest, &10_000_000, &bad_p256_sig, &hot_sig);
+}
+
+#[test]
+fn test_26_v3_seal911_safe_harbor_return_and_cap87_approval_releases_bounty() {
+    let h = setup();
+    let compliance_sink = Address::generate(&h.env);
+    let whitehat = Address::generate(&h.env);
+    let (pq_pk, pq_sk) = gen_pq_guardian(&h.env);
+
+    // 10% legal whitehat bounty (1000 bps), 90% instant return to Cold Safe Haven
+    let vid = h.mad.create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "SEAL-911 Treasury"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &Some(pq_pk),
+        &1000,
+        &100,
+        &20,
+        &200_000_000,
+    );
+
+    // Hot key stolen -> armed
+    let esc_msg = h.mad.preview_escape_msg(&vid, &h.hacker_dest, &200_000_000);
+    h.mad.initiate_unverified_escape(&vid, &h.hacker_dest, &200_000_000, &sign_bytes(&h.env, &h.hot_sk, &esc_msg));
+
+    // Whitehat executes SEAL-911 Safe-Harbor Return: 180 XLM returned INSTANTLY; 20 XLM held in compliance escrow!
+    let cap_msg = h.mad.preview_capitulation_msg(&vid, &whitehat);
+    let esc = h.mad.accept_safe_harbor_return(&vid, &whitehat, &sign_bytes(&h.env, &h.hot_sk, &cap_msg));
+    assert_eq!(esc.victim_recovered, 180_000_000);
+    assert_eq!(esc.escrow_amount, 20_000_000);
+    assert!(!esc.settled);
+    assert_eq!(h.token.balance(&h.cold_safe_haven), 180_000_000);
+    assert_eq!(h.token.balance(&whitehat), 0); // NOT paid before OFAC/KYC screening!
+    assert!(h.mad.audit_solvency(&h.token_id).is_solvent);
+
+    // CAP-87 ML-DSA-65 Cold Guardian attests clean screening -> releases 20 XLM legal whitehat bounty!
+    let sh_msg = h.mad.preview_safe_harbor_msg(&vid, &true);
+    let pq_sig = sign_pq(&h.env, &pq_sk, &sh_msg);
+    let settled = h.mad.approve_safe_harbor_bounty(&vid, &pq_sig);
+    assert!(settled.settled && !settled.rejected_sanctioned);
+    assert_eq!(h.token.balance(&whitehat), 20_000_000);
+    assert_eq!(h.mad.get_stats().total_safe_harbors, 1);
+    assert!(h.mad.audit_solvency(&h.token_id).is_solvent);
+}
+
+#[test]
+fn test_27_v3_seal911_ofac_sanctioned_bounty_rejected_and_swept_to_compliance_sink() {
+    let h = setup();
+    let compliance_sink = Address::generate(&h.env);
+    let sanctioned_addr = Address::generate(&h.env);
+    let (pq_pk, pq_sk) = gen_pq_guardian(&h.env);
+
+    let vid = h.mad.create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "OFAC Screened Vault"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &Some(pq_pk),
+        &1000,
+        &100,
+        &20,
+        &200_000_000,
+    );
+    let esc_msg = h.mad.preview_escape_msg(&vid, &sanctioned_addr, &200_000_000);
+    h.mad.initiate_unverified_escape(&vid, &sanctioned_addr, &200_000_000, &sign_bytes(&h.env, &h.hot_sk, &esc_msg));
+
+    let cap_msg = h.mad.preview_capitulation_msg(&vid, &sanctioned_addr);
+    h.mad.accept_safe_harbor_return(&vid, &sanctioned_addr, &sign_bytes(&h.env, &h.hot_sk, &cap_msg));
+
+    // CAP-87 Cold Guardian rejects OFAC-sanctioned address -> 20 XLM redirected to compliance_sink, 0 XLM to sanctioned actor!
+    let rej_msg = h.mad.preview_safe_harbor_msg(&vid, &false);
+    let pq_sig = sign_pq(&h.env, &pq_sk, &rej_msg);
+    let settled = h.mad.reject_sanctioned_bounty(&vid, &pq_sig);
+    assert!(settled.settled && settled.rejected_sanctioned);
+    assert_eq!(h.token.balance(&sanctioned_addr), 0);
+    assert_eq!(h.token.balance(&compliance_sink), 20_000_000);
+    assert!(h.mad.audit_solvency(&h.token_id).is_solvent);
+}
+
+#[test]
+fn test_28_v3_attack_double_settle_safe_harbor_rejected() {
+    let h = setup();
+    let compliance_sink = Address::generate(&h.env);
+    let whitehat = Address::generate(&h.env);
+    let (pq_pk, pq_sk) = gen_pq_guardian(&h.env);
+
+    let vid = h.mad.create_compliance_vault(
+        &h.funder,
+        &h.token_id,
+        &String::from_str(&h.env, "Double Settle Guard"),
+        &h.hot_pk,
+        &h.cold_safe_haven,
+        &compliance_sink,
+        &h.commit1,
+        &Some(pq_pk),
+        &1000,
+        &100,
+        &20,
+        &100_000_000,
+    );
+    let esc_msg = h.mad.preview_escape_msg(&vid, &whitehat, &100_000_000);
+    h.mad.initiate_unverified_escape(&vid, &whitehat, &100_000_000, &sign_bytes(&h.env, &h.hot_sk, &esc_msg));
+    let cap_msg = h.mad.preview_capitulation_msg(&vid, &whitehat);
+    h.mad.accept_safe_harbor_return(&vid, &whitehat, &sign_bytes(&h.env, &h.hot_sk, &cap_msg));
+
+    let msg1 = h.mad.preview_safe_harbor_msg(&vid, &true);
+    h.mad.approve_safe_harbor_bounty(&vid, &sign_pq(&h.env, &pq_sk, &msg1));
+
+    let msg2 = h.mad.preview_safe_harbor_msg(&vid, &true);
+    assert_eq!(
+        h.mad.try_approve_safe_harbor_bounty(&vid, &sign_pq(&h.env, &pq_sk, &msg2)),
+        Err(Ok(MadError::SafeHarborAlreadySettled))
+    );
+}

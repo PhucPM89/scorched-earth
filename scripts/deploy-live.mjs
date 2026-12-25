@@ -23,7 +23,39 @@ const RPC_URL = "https://soroban-testnet.stellar.org";
 const XLM_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const STELLAR_BIN = "C:\\Users\\minhp\\tools\\stellar-cli\\stellar.exe";
 const PQ_VAULT_CONTEXT = new TextEncoder().encode("ScorchedEarth:Vault:v2:CAP87");
-const PQ_ACCT_CONTEXT = new TextEncoder().encode("ScorchedEarth:MadAccount:v2:CAP87");
+const PQ_ACCT_CONTEXT = new TextEncoder().encode("ScorchedEarth:MadAccount:v3:CAP87");
+const P256_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const P256_HALF_N = P256_N >> 1n;
+
+function genP256Passkey() {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const spki = publicKey.export({ type: "spki", format: "der" });
+  const uncompressed = spki.subarray(spki.length - 65);
+  if (uncompressed[0] !== 0x04) throw new Error("Expected uncompressed 0x04 P-256 pubkey");
+  return { privateKey, publicKey65: Buffer.from(uncompressed) };
+}
+
+function signP256Sha256LowS(privateKey, msgBuf) {
+  const sig = Buffer.from(crypto.sign("sha256", msgBuf, { key: privateKey, dsaEncoding: "ieee-p1363" }));
+  const r = sig.subarray(0, 32);
+  let s = BigInt("0x" + sig.subarray(32, 64).toString("hex"));
+  if (s > P256_HALF_N) s = P256_N - s;
+  const sBuf = Buffer.from(s.toString(16).padStart(64, "0"), "hex");
+  return Buffer.concat([r, sBuf]);
+}
+
+function i128Be16(val) {
+  let n = BigInt(val);
+  if (n < 0n) n = (1n << 128n) + n;
+  return Buffer.from(n.toString(16).padStart(32, "0"), "hex");
+}
+
+function u64Be8(val) {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64BE(BigInt(val));
+  return b;
+}
+
 const server = new rpc.Server(RPC_URL);
 
 async function friendbot(pubKey) {
@@ -180,16 +212,20 @@ async function main() {
   const preimage2 = sha256(Buffer.from("ScorchedEarth:v2:2FA:Preimage:2"));
   const commit2 = sha256(preimage2);
   const hotPkBytes = Buffer.from(stolenHotKey.rawPublicKey());
+  const passkey1 = genP256Passkey();
+  const passkey2 = genP256Passkey();
 
-  // Deploy native Soroban CustomAccountInterface MadSmartAccount bound to ScorchedEarth v2.0!
+  // Deploy native Soroban CustomAccountInterface MadSmartAccount v3.0 (secp256r1 Passkey + Hot Ed25519 + CAP-87 ML-DSA-65)!
   const madAccountId = deployWasmViaCli(
     "target/wasm32v1-none/release/mad_account.wasm",
     funder.secret(),
-    "MadSmartAccount v2.0 (CustomAccountInterface + CAP-87 ML-DSA-65)",
+    "MadSmartAccount v3.0 (3-Tier secp256r1 Passkey + CAP-87 ML-DSA-65)",
     "33" + saltBase.slice(2),
     [
       "--hot_ed25519_pk",
       hotPkBytes.toString("hex"),
+      "--passkey_p256_pk",
+      passkey1.publicKey65.toString("hex"),
       "--pq_cold_guardian_pk",
       Buffer.from(pqKeys.publicKey).toString("hex"),
       "--auth_commit",
@@ -456,25 +492,122 @@ async function main() {
   );
   txs.push(disarm7.record);
 
-  // 9. LIVE MadSmartAccount (CustomAccountInterface) Freeze + CAP-87 ML-DSA-65 Disarm Proof!
+  // 9. Vault #8 (25 XLM) — v3.0 LIVE secp256r1 PASSKEY ZERO-MEMPOOL-LEAK WITHDRAW + SEAL-911 SAFE-HARBOR!
+  const v8 = await invoke(
+    madId,
+    "create_compliance_vault",
+    [
+      addr(funder.publicKey()),
+      addr(XLM_SAC),
+      str("Vault #8 · v3.0 Passkey + SEAL-911 Safe-Harbor"),
+      bytes(hotPkBytes),
+      addr(coldSafeHaven.publicKey()),
+      addr(complianceSink.publicKey()),
+      bytes(commit1),
+      optBytes(pqKeys.publicKey),
+      u32(1000), // 10% legal whitehat bounty / 90% instant recovery
+      u32(100),
+      u32(100),
+      i128(250_000_000), // 25 XLM
+    ],
+    funder,
+    "v3.0 · Create Vault #8 (25 XLM · secp256r1 Passkey + SEAL-911 Safe-Harbor + CAP-87)"
+  );
+  txs.push(v8.record);
+
+  const bindPk8 = await invoke(
+    madId,
+    "bind_passkey_p256",
+    [u64(8), bytes(passkey1.publicKey65), bytes(preimage1), bytes(commit2)],
+    funder,
+    "v3.0 · Bind 65-byte Hardware Passkey (secp256r1) to Vault #8"
+  );
+  txs.push(bindPk8.record);
+
+  // Zero-Mempool-Leak Hardware Passkey Withdraw (5 XLM -> coldSafeHaven, nonce = 1 after bind_passkey_p256)
+  const pkWithdrawAmt = 50_000_000n;
+  const pkWithdrawMsg = Buffer.concat([
+    Buffer.from("ScorchedEarth:v3:PASSKEY_WITHDRAW:"),
+    Buffer.from(madId),
+    u64Be8(8),
+    u64Be8(1),
+    Buffer.from(coldSafeHaven.publicKey()),
+    i128Be16(pkWithdrawAmt),
+  ]);
+  const expectedHash8 = Buffer.from(
+    await simRead(madId, "preview_passkey_withdraw_hash", [u64(8), addr(coldSafeHaven.publicKey()), i128(pkWithdrawAmt)], funder.publicKey())
+  );
+  const localHash8 = sha256(pkWithdrawMsg);
+  if (!expectedHash8.equals(localHash8)) {
+    throw new Error(`Passkey digest mismatch: ${expectedHash8.toString("hex")} != ${localHash8.toString("hex")}`);
+  }
+  const p256Sig8 = signP256Sha256LowS(passkey1.privateKey, pkWithdrawMsg);
+  const hotSig8 = Buffer.from(stolenHotKey.sign(localHash8));
+  const pkWithdrawTx = await invoke(
+    madId,
+    "withdraw_honest_passkey",
+    [u64(8), addr(coldSafeHaven.publicKey()), i128(pkWithdrawAmt), bytes(p256Sig8), bytes(hotSig8)],
+    funder,
+    "v3.0 · LIVE Zero-Mempool-Leak Native secp256r1 Passkey Withdrawal (5.00 XLM, 0 Preimage On-Chain!)"
+  );
+  txs.push(pkWithdrawTx.record);
+
+  // Arm Vault #8 (remaining 20 XLM), execute SEAL-911 Safe-Harbor Return (18 XLM instant to Cold Safe Haven, 2 XLM escrowed), then CAP-87 approves release!
+  const escMsg8 = await simRead(madId, "preview_escape_msg", [u64(8), addr(hackerDest.publicKey()), i128(200_000_000)], funder.publicKey());
+  const arm8 = await invoke(
+    madId,
+    "initiate_unverified_escape",
+    [u64(8), addr(hackerDest.publicKey()), i128(200_000_000), bytes(stolenHotKey.sign(Buffer.from(escMsg8)))],
+    funder,
+    "v3.0 · Vault #8 Stolen key arms SEAL-911 Safe-Harbor Trap"
+  );
+  txs.push(arm8.record);
+
+  const shCapMsg8 = await simRead(madId, "preview_capitulation_msg", [u64(8), addr(hackerDest.publicKey())], funder.publicKey());
+  const shReturnTx = await invoke(
+    madId,
+    "accept_safe_harbor_return",
+    [u64(8), addr(hackerDest.publicKey()), bytes(stolenHotKey.sign(Buffer.from(shCapMsg8)))],
+    funder,
+    "v3.0 · SEAL-911 Safe-Harbor Return: 18.00 XLM (90%) -> Cold Safe Haven, 2.00 XLM (10%) Compliance Escrow!"
+  );
+  txs.push(shReturnTx.record);
+
+  const shApproveMsg8 = await simRead(madId, "preview_safe_harbor_msg", [u64(8), nativeToScVal(true, { type: "bool" })], funder.publicKey());
+  const shApprovePqSig = ml_dsa65.sign(new Uint8Array(shApproveMsg8), pqKeys.secretKey, { context: PQ_VAULT_CONTEXT });
+  const shApproveTx = await invoke(
+    madId,
+    "approve_safe_harbor_bounty",
+    [u64(8), bytes(shApprovePqSig)],
+    funder,
+    "v3.0 · CAP-87 ML-DSA-65 Cold Guardian Attests Clean SEAL-911 Screening & Releases 2.00 XLM Legal Whitehat Bounty!"
+  );
+  txs.push(shApproveTx.record);
+
+  // 10. LIVE MadSmartAccount v3.0 (3-Tier secp256r1 + CAP-87) Freeze + Atomic Key Rotation Proof!
   const acctFreezeMsg = await simRead(madAccountId, "preview_freeze_msg", [], funder.publicKey());
   const acctFreezeTx = await invoke(
     madAccountId,
     "trigger_mad_freeze",
     [bytes(stolenHotKey.sign(Buffer.from(acctFreezeMsg)))],
     funder,
-    "v2.0 · MadSmartAccount (__check_auth) Emergency MAD Freeze Activated!"
+    "v3.0 · MadSmartAccount (__check_auth) Emergency MAD Freeze Activated!"
   );
   txs.push(acctFreezeTx.record);
 
-  const acctPqMsg = await simRead(madAccountId, "preview_pq_disarm_msg", [bytes(commit2)], funder.publicKey());
+  const acctPqMsg = await simRead(
+    madAccountId,
+    "preview_pq_disarm_msg",
+    [bytes(hotPkBytes), bytes(passkey2.publicKey65), bytes(commit2)],
+    funder.publicKey()
+  );
   const acctPqSig = ml_dsa65.sign(new Uint8Array(acctPqMsg), pqKeys.secretKey, { context: PQ_ACCT_CONTEXT });
   const acctDisarmTx = await invoke(
     madAccountId,
     "disarm_with_pq_guardian",
-    [bytes(commit2), bytes(acctPqSig)],
+    [bytes(hotPkBytes), bytes(passkey2.publicKey65), bytes(commit2), bytes(acctPqSig)],
     funder,
-    "v2.0 · MadSmartAccount Disarmed via Native Protocol 30 CAP-87 ML-DSA-65 Signature!"
+    "v3.0 · MadSmartAccount Disarmed & Rotated Passkey via Native CAP-87 ML-DSA-65!"
   );
   txs.push(acctDisarmTx.record);
 
@@ -482,7 +615,7 @@ async function main() {
   const stats = await simRead(madId, "get_stats", [], funder.publicKey());
 
   const dep = {
-    version: "2.0.0",
+    version: "3.0.0",
     deployedAt: new Date().toISOString(),
     network: "Stellar Protocol 30 Testnet",
     rpcUrl: RPC_URL,
@@ -521,6 +654,9 @@ async function main() {
       detonationTxHash: det2.record.hash,
       complianceSinkTxHash: det6.record.hash,
       pqDisarmTxHash: disarm7.record.hash,
+      passkeyWithdrawTxHash: pkWithdrawTx.record.hash,
+      safeHarborReturnTxHash: shReturnTx.record.hash,
+      safeHarborApproveTxHash: shApproveTx.record.hash,
       madAccountDisarmTxHash: acctDisarmTx.record.hash,
     },
     solvencySnapshot: {
@@ -539,6 +675,8 @@ async function main() {
       totalIncineratedStroops: String(stats.total_incinerated_stroops),
       totalComplianceStroops: String(stats.total_compliance_stroops),
       totalPqDisarms: Number(stats.total_pq_disarms),
+      totalSafeHarbors: Number(stats.total_safe_harbors ?? 0),
+      totalPasskeyWithdraws: Number(stats.total_passkey_withdraws ?? 0),
       totalDetonatorFeesStroops: String(stats.total_detonator_fees_stroops),
     },
     transactions: txs,
@@ -546,7 +684,7 @@ async function main() {
 
   fs.mkdirSync(path.join(ROOT, "deployments"), { recursive: true });
   fs.writeFileSync(path.join(ROOT, "deployments", "testnet.json"), JSON.stringify(dep, null, 2));
-  console.log("\n🔥 SCORCHED EARTH v2.0 LIVE TESTNET DEPLOYMENT COMPLETE!");
+  console.log("\n🔥 SCORCHED EARTH v3.0 LIVE TESTNET DEPLOYMENT COMPLETE!");
   console.log("   ScorchedEarth  :", madId, `(${madSize} B)`);
   console.log("   BlackHole      :", blackHoleId, `(${blackHoleSize} B · 0 withdraw fns)`);
   console.log("   MadSmartAccount:", madAccountId, `(${madAcctSize} B · CustomAccountInterface)`);

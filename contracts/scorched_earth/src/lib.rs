@@ -41,6 +41,10 @@ pub enum MadError {
     CannotWithdrawWhileArmed = 19,
     InvalidComplianceSink = 20,
     PqGuardianNotBound = 21,
+    InvalidPasskeyPubkey = 22,
+    PasskeyNotBound = 23,
+    SafeHarborNotFound = 24,
+    SafeHarborAlreadySettled = 25,
 }
 
 #[contracttype]
@@ -68,6 +72,11 @@ pub enum VaultStatus {
     Incinerated = 3,
     /// Hacker defied MAD (Zero-Burn Compliance mode): 99% locked in institutional Compliance Sink, 1% to Bot, 0% to hacker.
     ComplianceLocked = 4,
+    /// v3.0 SEAL-911 Legal Safe-Harbor: 80-90% returned instantly to Cold Safe Haven; 10-20% Whitehat Bounty
+    /// held in compliance-screened Safe-Harbor Escrow pending CAP-87 ML-DSA-65 clean-settlement attestation.
+    SafeHarborPending = 5,
+    /// v3.0 SEAL-911 Safe-Harbor finalized (approved to whitehat OR rejected if OFAC-sanctioned).
+    SafeHarborSettled = 6,
 }
 
 #[contracttype]
@@ -131,6 +140,20 @@ pub struct DetonationReceipt {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SafeHarborEscrow {
+    pub vault_id: u64,
+    pub token: Address,
+    pub whitehat_dest: Address,
+    pub victim_recovered: i128,
+    pub escrow_amount: i128,
+    pub settled: bool,
+    pub rejected_sanctioned: bool,
+    pub created_ledger: u32,
+    pub settled_ledger: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GlobalStats {
     pub black_hole: Address,
     pub vault_count: u64,
@@ -140,6 +163,8 @@ pub struct GlobalStats {
     pub total_incinerated_stroops: i128,
     pub total_compliance_stroops: i128,
     pub total_pq_disarms: u64,
+    pub total_safe_harbors: u64,
+    pub total_passkey_withdraws: u64,
     pub total_detonator_fees_stroops: i128,
     pub ledger_sequence: u32,
 }
@@ -169,7 +194,11 @@ enum DataKey {
     TotalIncinerated,
     TotalComplianceLocked,
     TotalPqDisarms,
+    TotalSafeHarbors,
+    TotalPasskeyWithdraws,
     TotalDetonatorFees,
+    SafeHarbor(u64),
+    PasskeyP256(u64),
 }
 
 #[contractevent(topics = ["mad", "vault_created"])]
@@ -938,6 +967,265 @@ impl ScorchedEarth {
     }
 
     // -------------------------------------------------------------------------
+    // ScorchedEarth v3.0 — Zero-Mempool-Leak secp256r1 Passkey & SEAL-911 Legal Safe-Harbor
+    // -------------------------------------------------------------------------
+
+    /// Bind a 65-byte uncompressed SEC1 Hardware Passkey (`secp256r1`) to an active vault using
+    /// the current 2FA preimage once, upgrading all future withdrawals to ZERO-MEMPOOL-LEAK Passkey 2FA!
+    pub fn bind_passkey_p256(
+        env: Env,
+        vault_id: u64,
+        passkey_p256_pk: BytesN<65>,
+        preimage: BytesN<32>,
+        next_auth_commit: BytesN<32>,
+    ) -> Result<bool, MadError> {
+        if passkey_p256_pk.to_array()[0] != 0x04 {
+            return Err(MadError::InvalidPasskeyPubkey);
+        }
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::Active {
+            return Err(MadError::VaultNotActive);
+        }
+        let hashed: BytesN<32> = env
+            .crypto()
+            .sha256(&Bytes::from_slice(&env, &preimage.to_array()))
+            .into();
+        if hashed != vault.auth_commit {
+            return Err(MadError::InvalidPreimage2FA);
+        }
+        vault.auth_commit = next_auth_commit;
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        Self::save_vault(&env, &vault);
+        let pk_key = DataKey::PasskeyP256(vault_id);
+        env.storage().persistent().set(&pk_key, &passkey_p256_pk);
+        env.storage()
+            .persistent()
+            .extend_ttl(&pk_key, VAULT_TTL_THRESHOLD, VAULT_TTL_EXTEND_TO);
+        Self::extend_self_ttl(&env);
+        Ok(true)
+    }
+
+    pub fn get_passkey_p256(env: Env, vault_id: u64) -> Option<BytesN<65>> {
+        let pk_key = DataKey::PasskeyP256(vault_id);
+        env.storage().persistent().get(&pk_key)
+    }
+
+    pub fn preview_passkey_withdraw_hash(
+        env: Env,
+        vault_id: u64,
+        destination: Address,
+        amount: i128,
+    ) -> Result<BytesN<32>, MadError> {
+        let vault = Self::load_vault(&env, vault_id)?;
+        Ok(Self::build_passkey_withdraw_hash(&env, vault_id, vault.nonce, &destination, amount).to_bytes())
+    }
+
+    /// ZERO-MEMPOOL-LEAK Honest Withdrawal: requires BOTH Hot Ed25519 signature AND Native
+    /// Hardware Passkey (`secp256r1` / WebAuthn FaceID) signature over the exact nonce-bound digest!
+    /// Nothing reusable ever enters the mempool — defeats mempool preimage snooping 100%!
+    pub fn withdraw_honest_passkey(
+        env: Env,
+        vault_id: u64,
+        destination: Address,
+        amount: i128,
+        passkey_sig: BytesN<64>,
+        hot_sig: BytesN<64>,
+    ) -> Result<i128, MadError> {
+        if amount <= 0 {
+            return Err(MadError::InvalidAmount);
+        }
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::Active {
+            return Err(MadError::CannotWithdrawWhileArmed);
+        }
+        if vault.balance < amount {
+            return Err(MadError::InsufficientBalance);
+        }
+        let passkey_pk: BytesN<65> = env
+            .storage()
+            .persistent()
+            .get(&DataKey::PasskeyP256(vault_id))
+            .ok_or(MadError::PasskeyNotBound)?;
+
+        let digest_hash = Self::build_passkey_withdraw_hash(
+            &env,
+            vault_id,
+            vault.nonce,
+            &destination,
+            amount,
+        );
+        let ed_msg = Bytes::from_slice(&env, &digest_hash.to_array());
+
+        // 1. Verify Hot Ed25519 signature over canonical digest
+        env.crypto()
+            .ed25519_verify(&vault.hot_ed25519_pk, &ed_msg, &hot_sig);
+        // 2. Verify Native Hardware Passkey secp256r1 signature over exact 32-byte digest!
+        env.crypto()
+            .secp256r1_verify(&passkey_pk, &digest_hash, &passkey_sig);
+
+        // CEI: update state before transfer
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.balance = vault
+            .balance
+            .checked_sub(amount)
+            .ok_or(MadError::InsufficientBalance)?;
+
+        let accounted = Self::get_total_accounted(&env, &vault.token);
+        let new_accounted = accounted
+            .checked_sub(amount)
+            .ok_or(MadError::SolvencyViolation)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        let pw: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalPasskeyWithdraws)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalPasskeyWithdraws, &pw);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        token::Client::new(&env, &vault.token).transfer(
+            &env.current_contract_address(),
+            &destination,
+            &amount,
+        );
+        Ok(vault.balance)
+    }
+
+    /// SEAL-911 LEGAL WHITEHAT SAFE-HARBOR SETTLEMENT (100% OFAC-Compliant, Zero Ransom!):
+    /// When a vault is `MadArmed`, returning funds under Safe-Harbor:
+    /// 1. Immediately sweeps `100% - hacker_bounty_bps` (e.g. 80-90%) back to `cold_safe_haven`.
+    /// 2. Locks the Whitehat Bounty inside an on-chain `SafeHarborEscrow` (NOT sent immediately!)
+    ///    pending CAP-87 `ML-DSA-65` Cold Guardian compliance/OFAC screening clearance.
+    pub fn accept_safe_harbor_return(
+        env: Env,
+        vault_id: u64,
+        whitehat_dest: Address,
+        hot_sig: BytesN<64>,
+    ) -> Result<SafeHarborEscrow, MadError> {
+        let black_hole = Self::require_black_hole(&env)?;
+        if whitehat_dest == black_hole || whitehat_dest == env.current_contract_address() {
+            return Err(MadError::HackerDestCannotBeBlackHole);
+        }
+        let mut vault = Self::load_vault(&env, vault_id)?;
+        if vault.status != VaultStatus::MadArmed {
+            return Err(MadError::VaultNotArmed);
+        }
+        let total = vault.balance;
+        if total <= 0 {
+            return Err(MadError::InsufficientBalance);
+        }
+
+        let msg = Self::build_capitulation_msg(&env, vault_id, vault.nonce, &whitehat_dest);
+        env.crypto()
+            .ed25519_verify(&vault.hot_ed25519_pk, &msg, &hot_sig);
+
+        let escrow_amount = total
+            .checked_mul(vault.hacker_bounty_bps as i128)
+            .ok_or(MadError::Overflow)?
+            / BPS_DENOM;
+        let victim_recovered = total
+            .checked_sub(escrow_amount)
+            .ok_or(MadError::Overflow)?;
+
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.balance = 0;
+        vault.status = VaultStatus::SafeHarborPending;
+        vault.last_recovered_stroops = victim_recovered;
+        vault.last_bounty_stroops = escrow_amount;
+
+        // Only subtract `victim_recovered` from TotalAccounted; `escrow_amount` stays accounted on-chain!
+        let accounted = Self::get_total_accounted(&env, &vault.token);
+        let new_accounted = accounted
+            .checked_sub(victim_recovered)
+            .ok_or(MadError::SolvencyViolation)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        let tot_rec: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalRecovered)
+            .unwrap_or(0i128)
+            .checked_add(victim_recovered)
+            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalRecovered, &tot_rec);
+
+        let escrow = SafeHarborEscrow {
+            vault_id,
+            token: vault.token.clone(),
+            whitehat_dest,
+            victim_recovered,
+            escrow_amount,
+            settled: false,
+            rejected_sanctioned: false,
+            created_ledger: env.ledger().sequence(),
+            settled_ledger: 0,
+        };
+        let esc_key = DataKey::SafeHarbor(vault_id);
+        env.storage().persistent().set(&esc_key, &escrow);
+        env.storage()
+            .persistent()
+            .extend_ttl(&esc_key, VAULT_TTL_THRESHOLD, VAULT_TTL_EXTEND_TO);
+
+        Self::save_vault(&env, &vault);
+        Self::extend_self_ttl(&env);
+
+        if victim_recovered > 0 {
+            token::Client::new(&env, &vault.token).transfer(
+                &env.current_contract_address(),
+                &vault.cold_safe_haven,
+                &victim_recovered,
+            );
+        }
+        Ok(escrow)
+    }
+
+    pub fn preview_safe_harbor_msg(
+        env: Env,
+        vault_id: u64,
+        approve: bool,
+    ) -> Result<Bytes, MadError> {
+        let vault = Self::load_vault(&env, vault_id)?;
+        Ok(Self::build_safe_harbor_msg(&env, vault_id, vault.nonce, approve))
+    }
+
+    /// CAP-87 ML-DSA-65 Cold Guardian attests clean SEAL-911 compliance screening and releases
+    /// the escrowed legal Whitehat Bounty to `whitehat_dest`.
+    pub fn approve_safe_harbor_bounty(
+        env: Env,
+        vault_id: u64,
+        pq_sig: BytesN<3309>,
+    ) -> Result<SafeHarborEscrow, MadError> {
+        Self::settle_safe_harbor(&env, vault_id, true, pq_sig)
+    }
+
+    /// CAP-87 ML-DSA-65 Cold Guardian rejects an OFAC-sanctioned claimant and redirects 100% of
+    /// the escrowed bounty into `vault.compliance_sink` (0% paid to sanctioned actor!).
+    pub fn reject_sanctioned_bounty(
+        env: Env,
+        vault_id: u64,
+        pq_sig: BytesN<3309>,
+    ) -> Result<SafeHarborEscrow, MadError> {
+        Self::settle_safe_harbor(&env, vault_id, false, pq_sig)
+    }
+
+    pub fn get_safe_harbor_escrow(env: Env, vault_id: u64) -> Result<SafeHarborEscrow, MadError> {
+        let esc_key = DataKey::SafeHarbor(vault_id);
+        env.storage()
+            .persistent()
+            .get(&esc_key)
+            .ok_or(MadError::SafeHarborNotFound)
+    }
+
+    // -------------------------------------------------------------------------
     // Read-Only Views & Exact Solvency Audit
     // -------------------------------------------------------------------------
 
@@ -979,6 +1267,16 @@ impl ScorchedEarth {
                 .storage()
                 .instance()
                 .get(&DataKey::TotalPqDisarms)
+                .unwrap_or(0u64),
+            total_safe_harbors: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalSafeHarbors)
+                .unwrap_or(0u64),
+            total_passkey_withdraws: env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalPasskeyWithdraws)
                 .unwrap_or(0u64),
             total_detonator_fees_stroops: env
                 .storage()
@@ -1076,6 +1374,111 @@ impl ScorchedEarth {
         msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
         msg.append(&Bytes::from_slice(env, &next_auth_commit.to_array()));
         msg
+    }
+
+    fn build_passkey_withdraw_hash(
+        env: &Env,
+        vault_id: u64,
+        nonce: u64,
+        destination: &Address,
+        amount: i128,
+    ) -> soroban_sdk::crypto::Hash<32> {
+        let mut msg = Bytes::from_slice(env, b"ScorchedEarth:v3:PASSKEY_WITHDRAW:");
+        msg.append(&env.current_contract_address().to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &vault_id.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
+        msg.append(&destination.to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &amount.to_be_bytes()));
+        env.crypto().sha256(&msg)
+    }
+
+    fn build_safe_harbor_msg(env: &Env, vault_id: u64, nonce: u64, approve: bool) -> Bytes {
+        let mut msg = Bytes::from_slice(env, b"ScorchedEarth:v3:SAFE_HARBOR:");
+        msg.append(&env.current_contract_address().to_string().to_bytes());
+        msg.append(&Bytes::from_slice(env, &vault_id.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
+        msg.append(&Bytes::from_slice(env, &[if approve { 1u8 } else { 0u8 }]));
+        msg
+    }
+
+    fn settle_safe_harbor(
+        env: &Env,
+        vault_id: u64,
+        approve: bool,
+        pq_sig: BytesN<3309>,
+    ) -> Result<SafeHarborEscrow, MadError> {
+        let mut vault = Self::load_vault(env, vault_id)?;
+        let pq_pk = vault.pq_guardian_pk.clone().ok_or(MadError::PqGuardianNotBound)?;
+        let esc_key = DataKey::SafeHarbor(vault_id);
+        let mut escrow: SafeHarborEscrow = env
+            .storage()
+            .persistent()
+            .get(&esc_key)
+            .ok_or(MadError::SafeHarborNotFound)?;
+        if escrow.settled {
+            return Err(MadError::SafeHarborAlreadySettled);
+        }
+
+        let msg = Self::build_safe_harbor_msg(env, vault_id, vault.nonce, approve);
+        let ctx = Bytes::from_slice(env, PQ_GUARDIAN_CONTEXT);
+        env.crypto().ml_dsa_65_verify(&pq_pk, &msg, &pq_sig, &ctx);
+
+        let dest = if approve {
+            escrow.whitehat_dest.clone()
+        } else {
+            vault.compliance_sink.clone()
+        };
+        let amount = escrow.escrow_amount;
+
+        vault.nonce = vault.nonce.checked_add(1).ok_or(MadError::Overflow)?;
+        vault.status = VaultStatus::SafeHarborSettled;
+        escrow.settled = true;
+        escrow.rejected_sanctioned = !approve;
+        escrow.settled_ledger = env.ledger().sequence();
+
+        let accounted = Self::get_total_accounted(env, &vault.token);
+        let new_accounted = accounted
+            .checked_sub(amount)
+            .ok_or(MadError::SolvencyViolation)?;
+        env.storage()
+            .instance()
+            .set(&DataKey::TotalAccounted(vault.token.clone()), &new_accounted);
+
+        let sh_count: u64 = env
+            .storage()
+            .instance()
+            .get(&DataKey::TotalSafeHarbors)
+            .unwrap_or(0u64)
+            .checked_add(1)
+            .ok_or(MadError::Overflow)?;
+        env.storage().instance().set(&DataKey::TotalSafeHarbors, &sh_count);
+
+        if !approve {
+            let tot_comp: i128 = env
+                .storage()
+                .instance()
+                .get(&DataKey::TotalComplianceLocked)
+                .unwrap_or(0i128)
+                .checked_add(amount)
+                .ok_or(MadError::Overflow)?;
+            env.storage().instance().set(&DataKey::TotalComplianceLocked, &tot_comp);
+        }
+
+        env.storage().persistent().set(&esc_key, &escrow);
+        env.storage()
+            .persistent()
+            .extend_ttl(&esc_key, VAULT_TTL_THRESHOLD, VAULT_TTL_EXTEND_TO);
+        Self::save_vault(env, &vault);
+        Self::extend_self_ttl(env);
+
+        if amount > 0 {
+            token::Client::new(env, &vault.token).transfer(
+                &env.current_contract_address(),
+                &dest,
+                &amount,
+            );
+        }
+        Ok(escrow)
     }
 
     fn require_black_hole(env: &Env) -> Result<Address, MadError> {

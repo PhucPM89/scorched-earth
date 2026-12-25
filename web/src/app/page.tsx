@@ -194,7 +194,7 @@ export default function HomePage() {
 
               <p className="mt-7 max-w-2xl text-base leading-relaxed text-stone-300 sm:text-lg">
                 Every hot wallet suffers binary single-key extinction: leak an Ed25519 key for five seconds and{" "}
-                <strong className="font-medium text-rose-300">100% vanishes</strong>. ScorchedEarth v2.0 pairs{" "}
+                <strong className="font-medium text-rose-300">100% vanishes</strong>. ScorchedEarth v3.0 pairs{" "}
                 <strong className="font-medium text-white">Zero-Burn Institutional Compliance Sinks</strong> (0% burned,
                 preserving <strong className="font-medium text-emerald-300">20% &gt; 0% SPNE</strong>),{" "}
                 <strong className="font-medium text-white">MadSmartAccount (__check_auth)</strong>, and{" "}
@@ -219,7 +219,7 @@ export default function HomePage() {
                   onClick={() => navigate("attack")}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/[0.08]"
                 >
-                  Run 9-Vector Attack Lab
+                  Run 11-Vector Attack Lab
                 </button>
               </div>
 
@@ -240,7 +240,7 @@ export default function HomePage() {
                 <div>
                   <div className="text-xs text-stone-400">Attack Lab / Rust Tests</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    9/9 · 23 PASS
+                    11/11 · 31 PASS
                   </div>
                 </div>
                 <div>
@@ -561,7 +561,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
           <div className="flex items-center gap-2">
             <Flame className="h-3.5 w-3.5 text-rose-400" />
-            <span>ScorchedEarth v2.0 · Zero-Burn Compliance, MadSmartAccount (__check_auth) &amp; CAP-87 ML-DSA-65 on Stellar P30</span>
+            <span>ScorchedEarth v3.0 · Zero-Burn Compliance, MadSmartAccount (__check_auth) &amp; CAP-87 ML-DSA-65 on Stellar P30</span>
           </div>
           <div className="flex items-center gap-5 mono">
             <a
