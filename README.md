@@ -1,7 +1,7 @@
 # ScorchedEarth v3.0 — Institutional MAD Custody, Zero-Burn Compliance Sinks & CAP-87 Quantum Cold Guardians on Stellar Protocol 30
 
 **Live Production App:** [https://scorched-earth-eosin.vercel.app](https://scorched-earth-eosin.vercel.app)  
-**Keynote Demo Video:** [https://youtu.be/goL_m-VFKnY](https://youtu.be/goL_m-VFKnY)  
+**Keynote Demo Video:** [https://youtu.be/bYp4MbqwtoE](https://youtu.be/bYp4MbqwtoE)  
 **Live Protocol 30 Contracts:**
 - **ScorchedEarth v3.0 (`30,396 B`, 19 fns):** [`CBG3FPXWBL53EUQML37F3DQEKC53EQFQ6VCCV43ZPO3LXPQMCFOANQ2E`](https://stellar.expert/explorer/testnet/contract/CBG3FPXWBL53EUQML37F3DQEKC53EQFQ6VCCV43ZPO3LXPQMCFOANQ2E)
 - **MadSmartAccount v2.0 (`12,237 B`, `CustomAccountInterface::__check_auth` with atomic 1-time 2FA rotation):** [`CBANSCNVDBWMHUIIDKTDYUY6DKCHIQUHLP4WAHVE3WF6KKVBUTF3AYXC`](https://stellar.expert/explorer/testnet/contract/CBANSCNVDBWMHUIIDKTDYUY6DKCHIQUHLP4WAHVE3WF6KKVBUTF3AYXC)

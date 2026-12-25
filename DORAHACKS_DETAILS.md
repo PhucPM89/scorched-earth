@@ -1,7 +1,7 @@
 # ScorchedEarth v3.0 — 3-Tier Quantum-Hardened Passkey Smart Account (secp256r1 + Ed25519 + CAP-87 ML-DSA-65) & SEAL-911 Legal Safe-Harbor on Stellar Protocol 30
 
 **Live Production App:** https://scorched-earth-eosin.vercel.app  
-**Demo Video:** https://youtu.be/goL_m-VFKnY  
+**Demo Video:** https://youtu.be/bYp4MbqwtoE  
 **GitHub Repository:** https://github.com/PhucPM89/scorched-earth  
 **Live Protocol 30 Contracts:**
 - `ScorchedEarth v3.0` (`39,427 B` WASM · 28 fns): `CBG3FPXWBL53EUQML37F3DQEKC53EQFQ6VCCV43ZPO3LXPQMCFOANQ2E`

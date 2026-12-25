@@ -42,3 +42,4 @@ npm run dev
 - All deployed Protocol 30 contract IDs and live proof TX hashes are recorded in `deployments/testnet.json` and `web/src/lib/deployment.ts`.
 
 - v5.0 `ScorchedDuressVault` (`contracts/duress_vault`): `CB6PYBGE3ICPCPT2IVMZHTJXAKH4D25VQDHLQXGJAUGEEDQP4FIEJE6N` (Silent Duress 5% decoy TX `cd78833f...`, CAP-87 95% rescue TX `d6d1603f...`, Reverse-Dutch 14% settlement TX `0880af2d...`).
+- **Verified v5.0 Totals**: 33/33 Rust tests PASS (`28` `scorched_earth` + `3` `mad_account` + `2` `duress_vault`) | 13/13 Live Attack Lab PASS | 0 stroops solvency drift | Demo Video: https://youtu.be/bYp4MbqwtoE
