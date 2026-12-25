@@ -51,7 +51,7 @@ See [`AGENTS.md`](./AGENTS.md) for machine-readable verification instructions.
 
 
 ## v5.0 TX-Indistinguishable Silent Duress Passkey & Reverse-Dutch SPNE (`contracts/duress_vault`)
-- **Contract ID**: `CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX` (30,906 B optimized WASM)
-- **Physical Coercion ($5 Wrench) Defense**: Salted SHA-256 commitments hide which `secp256r1` Passkey is Real vs Duress. Scanning the Duress finger SUCCEEDS cleanly with 5% decoy & identical event (0 extra transfer, 0 alert event ? TX `cd78833f6a64955672599e7fe3cc80e394b3aa1294eb2c952f1d5329f52b3006`, Ledger `#6436595`) while silently locking 95% until CAP-87 ML-DSA-65 Cold Guardian rescues it (TX `d6d1603f81972277ecd49a66a1aa2b1c37dbccf41304357905c2f73ff4afd6f6`, Ledger `#6436598`).
-- **Reverse-Dutch Decaying Whitehat Bounty (20% -> 5% per ledger)**: Stalling 4 ledgers decayed hacker payout from 2,000 bps -> 1,400 bps (TX `0880af2d0e46b32f54479353cc55e77f2c1601ee279b8c049cf4aa98de2c8bc7`, Ledger `#6436604`, victim kept 86%).
+- **Contract ID**: `CB6PYBGE3ICPCPT2IVMZHTJXAKH4D25VQDHLQXGJAUGEEDQP4FIEJE6N` (32,208 B optimized WASM)
+- **Physical Coercion ($5 Wrench) Defense**: Salted SHA-256 commitments hide which `secp256r1` Passkey is Real vs Duress. Scanning the Duress finger SUCCEEDS cleanly with 5% decoy & identical event (0 extra transfer, 0 alert event ? TX `5594cd47dc91b557a98df728ab6f560b2c6ab9085e10921975ccd93e4fab28e8`, Ledger `#6436595`) while silently locking 95% until CAP-87 ML-DSA-65 Cold Guardian rescues it (TX `a526ff3bee43b7eddf8bddf37ea50e2ffae0385c5fdfdab72ce1fcaf21b46032`, Ledger `#6436598`).
+- **Reverse-Dutch Decaying Whitehat Bounty (20% -> 5% per ledger)**: Stalling 4 ledgers decayed hacker payout from 2,000 bps -> 1,400 bps (TX `608fb988c815413e28299ebcccf96039480329986f6e2f1268d43010b5ef9d8b`, Ledger `#6436604`, victim kept 86%).
 - **Totals**: 33/33 Rust tests PASS | 13/13 Live Attack Lab PASS | 4 Live Contracts | 0 stroops drift.

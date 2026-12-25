@@ -41,4 +41,4 @@ npm run dev
 - `.secrets.local.json` is gitignored; `scripts/deploy-live.mjs` auto-generates and Friendbot-funds fresh Testnet accounts if absent.
 - All deployed Protocol 30 contract IDs and live proof TX hashes are recorded in `deployments/testnet.json` and `web/src/lib/deployment.ts`.
 
-- v5.0 `ScorchedDuressVault` (`contracts/duress_vault`): `CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX` (Silent Duress 5% decoy TX `cd78833f...`, CAP-87 95% rescue TX `d6d1603f...`, Reverse-Dutch 14% settlement TX `0880af2d...`).
+- v5.0 `ScorchedDuressVault` (`contracts/duress_vault`): `CB6PYBGE3ICPCPT2IVMZHTJXAKH4D25VQDHLQXGJAUGEEDQP4FIEJE6N` (Silent Duress 5% decoy TX `cd78833f...`, CAP-87 95% rescue TX `d6d1603f...`, Reverse-Dutch 14% settlement TX `0880af2d...`).

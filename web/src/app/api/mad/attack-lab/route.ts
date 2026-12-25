@@ -369,7 +369,7 @@ export async function POST() {
 
     // 13. Exploit #11 (v5.0): Kidnapper Tries 2nd Withdrawal After Silent Duress Passkey Triggered on Vault #1
     {
-      const duressId = "CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX";
+      const duressId = "CB6PYBGE3ICPCPT2IVMZHTJXAKH4D25VQDHLQXGJAUGEEDQP4FIEJE6N";
       const sim = await simulateCall(
         duressId,
         "withdraw_passkey_unified",

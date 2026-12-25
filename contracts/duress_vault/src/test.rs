@@ -67,31 +67,42 @@ fn test_01_silent_duress_passkey_pays_5pct_decoy_silently_locks_95pct_for_pq_gua
         &5_000_000,
     );
 
+    // RED-TEAM XDR STATE-DIFF INDISTINGUISHABILITY:
+    // First execute a NORMAL Real Passkey withdrawal and verify `mode_seal` mutates identically to Duress!
+    let seal_before = client.get_vault(&vid).mode_seal;
+    let d_norm = client.preview_unified_withdraw_hash(&vid, &owner, &5_000_000, &0);
+    let sig_norm = sign_p256(&env, &real_sk, &d_norm.to_array());
+    assert_eq!(client.withdraw_passkey_unified(&vid, &real_pk, &owner, &5_000_000, &sig_norm), 95_000_000);
+    let seal_after_normal = client.get_vault(&vid).mode_seal;
+    assert_ne!(seal_before, seal_after_normal); // Rotated on Normal withdrawal too!
+    assert!(!client.is_duress_locked(&vid));
+
     // Under $5 Wrench coercion, victim scans Duress Passkey -> SUCCEEDS cleanly with 5 XLM decoy!
-    let d0 = client.preview_unified_withdraw_hash(&vid, &kidnapper, &5_000_000, &0);
-    let sig_duress = sign_p256(&env, &duress_sk, &d0.to_array());
+    let d1 = client.preview_unified_withdraw_hash(&vid, &kidnapper, &5_000_000, &1);
+    let sig_duress = sign_p256(&env, &duress_sk, &d1.to_array());
     let rem = client.withdraw_passkey_unified(&vid, &duress_pk, &kidnapper, &5_000_000, &sig_duress);
-    assert_eq!(rem, 95_000_000);
+    assert_eq!(rem, 90_000_000);
+    assert_ne!(client.get_vault(&vid).mode_seal, seal_after_normal);
     assert_eq!(token::Client::new(&env, &token).balance(&kidnapper), 5_000_000);
     assert!(client.is_duress_locked(&vid));
 
-    // Kidnapper tries a 2nd withdrawal (even with Real Passkey!) -> BLOCKED! 95 XLM is silently frozen!
-    let d1 = client.preview_unified_withdraw_hash(&vid, &kidnapper, &5_000_000, &1);
-    let sig_real = sign_p256(&env, &real_sk, &d1.to_array());
+    // Kidnapper tries a 2nd withdrawal (even with Real Passkey!) -> BLOCKED! 90 XLM is silently frozen!
+    let d2 = client.preview_unified_withdraw_hash(&vid, &kidnapper, &5_000_000, &2);
+    let sig_real = sign_p256(&env, &real_sk, &d2.to_array());
     assert_eq!(
         client.try_withdraw_passkey_unified(&vid, &real_pk, &kidnapper, &5_000_000, &sig_real),
         Err(Ok(DuressError::VaultLockedOrResolved))
     );
 
-    // Once safe, owner uses CAP-87 ML-DSA-65 Cold Guardian to sweep 100% of remaining 95 XLM to Cold Safe Haven!
-    let pq_msg = client.preview_pq_recovery_msg(&vid, &1);
+    // Once safe, owner uses CAP-87 ML-DSA-65 Cold Guardian to sweep 100% of remaining 90 XLM to Cold Safe Haven!
+    let pq_msg = client.preview_pq_recovery_msg(&vid, &2);
     let mut buf = [0u8; 256];
     let len = pq_msg.len() as usize;
     pq_msg.copy_into_slice(&mut buf[..len]);
     let pq_sig = BytesN::from_array(&env, &pq_sk.try_sign(&buf[..len], DURESS_PQ_CTX).unwrap());
     let rescued = client.recover_after_duress_pq(&vid, &pq_sig);
-    assert_eq!(rescued, 95_000_000);
-    assert_eq!(token::Client::new(&env, &token).balance(&cold_haven), 95_000_000);
+    assert_eq!(rescued, 90_000_000);
+    assert_eq!(token::Client::new(&env, &token).balance(&cold_haven), 90_000_000);
 
     let sol = client.audit_solvency(&token);
     assert!(sol.is_solvent);

@@ -39,6 +39,7 @@ pub enum DuressError {
     DetonationWindowReached = 7,
     InvalidPqSignature = 8,
     VaultNotDuressLocked = 9,
+    DetonationNotReached = 10,
 }
 
 #[contracttype]
@@ -46,6 +47,7 @@ pub enum DuressError {
 pub struct DuressVault {
     pub id: u64,
     pub label: String,
+    pub owner: Address,
     pub token: Address,
     pub cold_safe_haven: Address,
     pub balance: i128,
@@ -54,7 +56,9 @@ pub struct DuressVault {
     pub key_salt: BytesN<32>,
     pub real_pk_commit: BytesN<32>,
     pub duress_pk_commit: BytesN<32>,
-    /// Obfuscated state seal: SHA-256(key_salt || "NORMAL") vs SHA-256(key_salt || "SILENT_LOCK")
+    /// XDR-State-Diff Indistinguishable Seal: rotates on EVERY withdrawal (Normal OR Duress) using `nonce`!
+    /// Normal: SHA-256(key_salt || "NORMAL" || nonce_be)
+    /// Duress: SHA-256(key_salt || "SILENT_LOCK" || nonce_be)
     pub mode_seal: BytesN<32>,
     /// CAP-87 NIST FIPS-204 ML-DSA-65 Cold Guardian public key (only key that unlocks 95% after Duress!)
     pub pq_guardian_pk: BytesN<1952>,
@@ -151,9 +155,10 @@ fn sub_accounted(env: &Env, token: &Address, delta: i128) {
         .set(&DataKey::Accounted(token.clone()), &(cur - delta));
 }
 
-fn seal_hash(env: &Env, salt: &BytesN<32>, tag: &[u8]) -> BytesN<32> {
+fn seal_hash(env: &Env, salt: &BytesN<32>, tag: &[u8], nonce: u64) -> BytesN<32> {
     let mut b = Bytes::from_slice(env, &salt.to_array());
     b.extend_from_slice(tag);
+    b.append(&Bytes::from_slice(env, &nonce.to_be_bytes()));
     env.crypto().sha256(&b).into()
 }
 
@@ -260,10 +265,11 @@ impl ScorchedDuressVault {
         let id: u64 = env.storage().instance().get(&DataKey::VaultCount).unwrap_or(0) + 1;
         env.storage().instance().set(&DataKey::VaultCount, &id);
 
-        let normal_seal = seal_hash(&env, &key_salt, b"NORMAL");
+        let normal_seal = seal_hash(&env, &key_salt, b"NORMAL", 0);
         let v = DuressVault {
             id,
             label,
+            owner: funder,
             token,
             cold_safe_haven,
             balance: deposit_amount,
@@ -306,7 +312,7 @@ impl ScorchedDuressVault {
         if v.resolved || v.armed {
             return Err(DuressError::VaultLockedOrResolved);
         }
-        let normal_seal = seal_hash(&env, &v.key_salt, b"NORMAL");
+        let normal_seal = seal_hash(&env, &v.key_salt, b"NORMAL", v.nonce);
         if v.mode_seal != normal_seal {
             return Err(DuressError::VaultLockedOrResolved);
         }
@@ -336,9 +342,12 @@ impl ScorchedDuressVault {
         let cur_nonce = v.nonce;
         v.nonce += 1;
         v.balance -= amount;
+        // XDR-STATE-DIFF INDISTINGUISHABILITY: BOTH Real AND Duress withdrawals mutate `mode_seal`
+        // to a fresh 32-byte pseudorandom SHA-256 hash -> identical storage diff, identical gas, zero alert!
         if is_duress {
-            // SILENT DURESS LOCK: zero alert event, zero 2nd transfer! Remaining 95% frozen for PQ Guardian!
-            v.mode_seal = seal_hash(&env, &v.key_salt, b"SILENT_LOCK");
+            v.mode_seal = seal_hash(&env, &v.key_salt, b"SILENT_LOCK", v.nonce);
+        } else {
+            v.mode_seal = seal_hash(&env, &v.key_salt, b"NORMAL", v.nonce);
         }
         save_vault(&env, &v);
 
@@ -369,7 +378,7 @@ impl ScorchedDuressVault {
     ) -> Result<i128, DuressError> {
         bump_inst(&env);
         let mut v = load_vault(&env, vault_id)?;
-        let silent_seal = seal_hash(&env, &v.key_salt, b"SILENT_LOCK");
+        let silent_seal = seal_hash(&env, &v.key_salt, b"SILENT_LOCK", v.nonce);
         if v.mode_seal != silent_seal || v.resolved {
             return Err(DuressError::VaultNotDuressLocked);
         }
@@ -408,6 +417,7 @@ impl ScorchedDuressVault {
     ) -> Result<u32, DuressError> {
         bump_inst(&env);
         let mut v = load_vault(&env, vault_id)?;
+        v.owner.require_auth();
         if v.resolved || v.armed || window_ledgers < 2 || start_bounty_bps <= floor_bounty_bps || start_bounty_bps > 5000 {
             return Err(DuressError::InvalidParams);
         }
@@ -491,9 +501,42 @@ impl ScorchedDuressVault {
         })
     }
 
+    /// If hacker stalls past `detonation_ledger`, CAP-87 PQ Cold Guardian sweeps 100% safely (hacker gets 0)!
+    pub fn sweep_expired_mad_pq(
+        env: Env,
+        vault_id: u64,
+        pq_sig: BytesN<3309>,
+    ) -> Result<i128, DuressError> {
+        bump_inst(&env);
+        let mut v = load_vault(&env, vault_id)?;
+        if !v.armed || v.resolved {
+            return Err(DuressError::NotArmed);
+        }
+        if env.ledger().sequence() < v.detonation_ledger {
+            return Err(DuressError::DetonationNotReached);
+        }
+        let msg = Self::preview_pq_recovery_msg(env.clone(), vault_id, v.nonce);
+        let ctx = Bytes::from_slice(&env, DURESS_PQ_CTX);
+        env.crypto()
+            .ml_dsa_65_verify(&v.pq_guardian_pk, &msg, &pq_sig, &ctx);
+
+        let rescued = v.balance;
+        v.balance = 0;
+        v.resolved = true;
+        save_vault(&env, &v);
+
+        let self_addr = env.current_contract_address();
+        sub_accounted(&env, &v.token, rescued);
+        token::Client::new(&env, &v.token).transfer(&self_addr, &v.cold_safe_haven, &rescued);
+
+        let ts: i128 = env.storage().instance().get(&DataKey::TotalRescued).unwrap_or(0) + rescued;
+        env.storage().instance().set(&DataKey::TotalRescued, &ts);
+        Ok(rescued)
+    }
+
     pub fn is_duress_locked(env: Env, vault_id: u64) -> Result<bool, DuressError> {
         let v = load_vault(&env, vault_id)?;
-        Ok(v.mode_seal == seal_hash(&env, &v.key_salt, b"SILENT_LOCK"))
+        Ok(v.mode_seal == seal_hash(&env, &v.key_salt, b"SILENT_LOCK", v.nonce))
     }
 
     pub fn get_vault(env: Env, vault_id: u64) -> Result<DuressVault, DuressError> {

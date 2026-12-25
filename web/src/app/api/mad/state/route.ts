@@ -42,7 +42,7 @@ export async function GET() {
     const bhId = DEPLOYMENT.contracts.blackHole;
     const maId = DEPLOYMENT.contracts.madAccount;
 
-    const duressId = "CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX";
+    const duressId = "CB6PYBGE3ICPCPT2IVMZHTJXAKH4D25VQDHLQXGJAUGEEDQP4FIEJE6N";
     const [isBlackHole, stats, solvency, madAcct, safeHarbor8, passkey8, duressStats] = await Promise.all([
       simRead(bhId, "is_black_hole", [], sourceAcc),
       simRead(seId, "get_stats", [], sourceAcc),
