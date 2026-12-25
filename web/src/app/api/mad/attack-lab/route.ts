@@ -9,6 +9,7 @@ import {
   nativeToScVal,
   rpc,
   scValToNative,
+  xdr,
 } from "@stellar/stellar-sdk";
 import { DEPLOYMENT } from "@/lib/deployment";
 
@@ -252,7 +253,7 @@ export async function POST() {
           addr(DEPLOYMENT.coldSafeHavenAddress),
           addr(DEPLOYMENT.contracts.blackHole), // forbidden!
           bytes(commit),
-          nativeToScVal(null, { type: "void" }),
+          xdr.ScVal.scvVoid(),
           u32(2000),
           u32(100),
           u32(10),
