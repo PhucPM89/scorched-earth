@@ -19,12 +19,27 @@ export interface LiveStatePayload {
     madFrozen: boolean;
     authNonce: number;
     pqGuardianKeyBytes: number;
+    hasPasskeyP256?: boolean;
+    passkeyP256PrefixHex?: string | null;
   };
+  safeHarborEscrow8?: {
+    vaultId: number;
+    whitehatRecipient: string;
+    bountyStroops: string;
+    bountyXlm: number;
+    victimRecoveredXlm: number;
+    approved: boolean;
+    rejected: boolean;
+    settled: boolean;
+  } | null;
+  vault8PasskeyBound?: boolean;
   stats: {
     totalVaults: number;
     capitulatedCount: number;
     detonatedCount: number;
     honestWithdrawCount: number;
+    totalPasskeyWithdraws?: number;
+    totalSafeHarbors?: number;
     disarmedCount: number;
     totalRescuedXlm: number;
     totalWhitehatBountyXlm: number;

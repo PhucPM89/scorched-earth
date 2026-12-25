@@ -345,6 +345,28 @@ export async function POST() {
       });
     }
 
+    // 12. Control #2 (v4.0): Verify 3-Tier MadSmartAccount (__check_auth) Has Bound Passkey + ML-DSA-65 Guardian
+    {
+      const sim = await simulateCall(DEPLOYMENT.contracts.madAccount, "get_state", [], sourceAcc);
+      let ok = false;
+      let detail = "Failed to inspect MadSmartAccount state";
+      if (rpc.Api.isSimulationSuccess(sim) && sim.result) {
+        const st = scValToNative(sim.result.retval);
+        const pqLen = Buffer.from(st.pq_cold_guardian_pk || []).length;
+        const p256Len = st.passkey_p256_pk ? Buffer.from(st.passkey_p256_pk).length : 0;
+        ok = pqLen === 1952 && p256Len === 65;
+        detail = `MadSmartAccount (${DEPLOYMENT.contracts.madAccount.slice(0, 10)}…) live 3-tier keys verified: ML-DSA-65=${pqLen} B, secp256r1 Passkey=${p256Len} B, nonce=${Number(st.auth_nonce || 0)}.`;
+      }
+      results.push({
+        id: "v4-mad-account-3tier-control",
+        title: "Control #2 (v4.0): 3-Tier MadSmartAccount (__check_auth) Passkey + ML-DSA-65 Live Binding",
+        category: "CONTROL",
+        expected: "Verify live 1,952-byte ML-DSA-65 Cold Guardian + 65-byte secp256r1 Hardware Passkey on-chain",
+        passed: ok,
+        detail,
+      });
+    }
+
     const passedCount = results.filter((r) => r.passed).length;
 
     return NextResponse.json({

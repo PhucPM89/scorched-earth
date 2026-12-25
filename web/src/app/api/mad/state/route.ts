@@ -42,11 +42,13 @@ export async function GET() {
     const bhId = DEPLOYMENT.contracts.blackHole;
     const maId = DEPLOYMENT.contracts.madAccount;
 
-    const [isBlackHole, stats, solvency, madAcct] = await Promise.all([
+    const [isBlackHole, stats, solvency, madAcct, safeHarbor8, passkey8] = await Promise.all([
       simRead(bhId, "is_black_hole", [], sourceAcc),
       simRead(seId, "get_stats", [], sourceAcc),
       simRead(seId, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
       simRead(maId, "get_state", [], sourceAcc),
+      simRead(seId, "get_safe_harbor_escrow", [nativeToScVal(8n, { type: "u64" })], sourceAcc).catch(() => null),
+      simRead(seId, "get_passkey_p256", [nativeToScVal(8n, { type: "u64" })], sourceAcc).catch(() => null),
     ]);
 
     const totalVaults = Number(stats.vault_count || 0);
@@ -105,12 +107,31 @@ export async function GET() {
         madFrozen: Boolean(madAcct.mad_frozen),
         authNonce: Number(madAcct.auth_nonce || 0),
         pqGuardianKeyBytes: Buffer.from(madAcct.pq_cold_guardian_pk || []).length,
+        hasPasskeyP256: Boolean(madAcct.passkey_p256_pk),
+        passkeyP256PrefixHex: madAcct.passkey_p256_pk
+          ? Buffer.from(madAcct.passkey_p256_pk).toString("hex").slice(0, 18) + "…"
+          : null,
       },
+      safeHarborEscrow8: safeHarbor8
+        ? {
+            vaultId: Number(safeHarbor8.vault_id || 8),
+            whitehatRecipient: String(safeHarbor8.whitehat_dest || ""),
+            bountyStroops: String(safeHarbor8.escrow_amount ?? 0),
+            bountyXlm: Number(safeHarbor8.escrow_amount ?? 0) / 1e7,
+            victimRecoveredXlm: Number(safeHarbor8.victim_recovered ?? 0) / 1e7,
+            approved: Boolean(safeHarbor8.settled && !safeHarbor8.rejected_sanctioned),
+            rejected: Boolean(safeHarbor8.rejected_sanctioned),
+            settled: Boolean(safeHarbor8.settled),
+          }
+        : null,
+      vault8PasskeyBound: Boolean(passkey8),
       stats: {
         totalVaults,
         capitulatedCount: Number(stats.total_capitulations || 0),
         detonatedCount: Number(stats.total_detonations || 0),
-        honestWithdrawCount: 0,
+        honestWithdrawCount: Number(stats.total_passkey_withdraws || 0),
+        totalPasskeyWithdraws: Number(stats.total_passkey_withdraws || 0),
+        totalSafeHarbors: Number(stats.total_safe_harbors || 0),
         disarmedCount: Number(stats.total_pq_disarms || 0),
         totalRescuedXlm: recoveredXlm,
         totalWhitehatBountyXlm: exactBountyXlm,

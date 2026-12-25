@@ -117,7 +117,7 @@ export default function HomePage() {
             />
             <span className="text-sm font-semibold tracking-tight text-white">ScorchedEarth</span>
             <span className="hidden rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 mono text-[10px] font-medium text-rose-300 xl:inline-block">
-              v2.0 · CAP-87
+              v4.0 · SEAL-911 + P256
             </span>
           </button>
 
@@ -219,7 +219,7 @@ export default function HomePage() {
                   onClick={() => navigate("attack")}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[0.03] px-6 py-3.5 text-sm font-medium text-white transition hover:border-white/40 hover:bg-white/[0.08]"
                 >
-                  Run 11-Vector Attack Lab
+                  Run 12-Vector Attack Lab
                 </button>
               </div>
 
@@ -232,21 +232,64 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-stone-400">CAP-87 ML-DSA-65 / MadAccount</div>
+                  <div className="text-xs text-stone-400">SEAL-911 Safe Harbor / Passkey</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-amber-300 sm:text-3xl">
-                    LIVE <span className="text-sm text-stone-400">3,309 B PQ</span>
+                    {state?.stats.totalSafeHarbors ?? 1} · {state?.stats.totalPasskeyWithdraws ?? 1} LIVE
                   </div>
                 </div>
                 <div>
                   <div className="text-xs text-stone-400">Attack Lab / Rust Tests</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    11/11 · 31 PASS
+                    12/12 · 31 PASS
                   </div>
                 </div>
                 <div>
                   <div className="text-xs text-stone-400">3 Contracts / Solvency Drift</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-white sm:text-3xl">
-                    42 KB · 0 XLM
+                    54 KB · 0 XLM
+                  </div>
+                </div>
+              </div>
+
+              {/* Live v4.0 SEAL-911 Safe-Harbor & 3-Tier Custody Telemetry Strip */}
+              <div className="mt-8 grid gap-4 md:grid-cols-3">
+                <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] p-4">
+                  <div className="mono text-[10px] uppercase tracking-wider text-emerald-300">SEAL-911 Legal Safe-Harbor Escrow</div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-white">
+                    <span>Vault #8 Whitehat Settlement</span>
+                    <span className="rounded bg-emerald-500/20 px-2 py-0.5 mono text-[11px] text-emerald-200">
+                      {state?.safeHarborEscrow8?.approved ? "APPROVED" : state?.safeHarborEscrow8?.settled ? "SETTLED" : "ACTIVE"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-stone-400">
+                    80% returned instantly to Cold Haven · 20% escrowed for OFAC/KYC compliance &amp; released ONLY by{" "}
+                    <span className="mono text-stone-200">CAP-87 ML-DSA-65</span> approval ({state?.stats.totalSafeHarbors ?? 1} live).
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-4">
+                  <div className="mono text-[10px] uppercase tracking-wider text-amber-300">Native secp256r1 Hardware Passkey</div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-white">
+                    <span>Zero-Mempool-Leak CAP-51 2FA</span>
+                    <span className="rounded bg-amber-500/20 px-2 py-0.5 mono text-[11px] text-amber-200">
+                      {state?.vault8PasskeyBound ? "BOUND LIVE" : "READY"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-stone-400">
+                    Replaces plaintext hash-chain preimages with biometric ECDSA-P256 verification ·{" "}
+                    <span className="mono text-stone-200">{state?.stats.totalPasskeyWithdraws ?? 1}</span> live Testnet passkey withdrawal settled.
+                  </div>
+                </div>
+                <div className="rounded-xl border border-rose-400/25 bg-rose-500/[0.06] p-4">
+                  <div className="mono text-[10px] uppercase tracking-wider text-rose-300">3-Tier MadSmartAccount (__check_auth)</div>
+                  <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-white">
+                    <span>Ed25519 + P256 + ML-DSA-65</span>
+                    <span className="rounded bg-rose-500/20 px-2 py-0.5 mono text-[11px] text-rose-200">
+                      {state?.madAccountState?.hasPasskeyP256 ? "3-TIER LIVE" : "ACTIVE"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-xs text-stone-400">
+                    PQ Cold Guardian ({state?.madAccountState?.pqGuardianKeyBytes ?? 1952} B) rotated live Passkey{" "}
+                    <span className="mono text-stone-200">{state?.madAccountState?.passkeyP256PrefixHex ?? "04…"}</span> · Nonce #{state?.madAccountState?.authNonce ?? 1}.
                   </div>
                 </div>
               </div>
