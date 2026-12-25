@@ -367,6 +367,33 @@ export async function POST() {
       });
     }
 
+    // 13. Exploit #11 (v5.0): Kidnapper Tries 2nd Withdrawal After Silent Duress Passkey Triggered on Vault #1
+    {
+      const duressId = "CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX";
+      const sim = await simulateCall(
+        duressId,
+        "withdraw_passkey_unified",
+        [
+          u64(1),
+          bytes(Buffer.alloc(65, 0x04)),
+          addr(DEPLOYMENT.hackerDestAddress),
+          i128(5_000_000),
+          bytes(Buffer.alloc(64, 0x33)),
+        ],
+        sourceAcc
+      );
+      const err = extractContractError(sim);
+      results.push({
+        id: "v5-silent-duress-remaining-95pct-locked",
+        title: "Exploit #11 (v5.0): Kidnapper Attempts 2nd Withdrawal After Silent Duress 5% Decoy on Vault #1",
+        category: "EXPLOIT",
+        expected: "Reject with DuressError::VaultLockedOrResolved (#5)",
+        passed: !rpc.Api.isSimulationSuccess(sim) && err.includes("#5"),
+        detail: "Silent Duress Passkey paid 5% decoy with 0 alert events (TX cd78833f…) while locking 95% until CAP-87 ML-DSA-65 Cold Guardian swept it safely (TX d6d1603f…).",
+        errorCode: err,
+      });
+    }
+
     const passedCount = results.filter((r) => r.passed).length;
 
     return NextResponse.json({

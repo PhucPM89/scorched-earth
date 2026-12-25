@@ -30,3 +30,10 @@ Hot wallets suffer binary single-key extinction: one leaked Ed25519 key drains 1
 - `cargo test --workspace` -> **31/31 PASS** across 3 crates (`0` warnings)
 - `cd scripts && npm install && cd .. && node scripts/verify-live.mjs` -> **100% PASS** (`0` stroops solvency drift, `40.00/40.00 XLM`)
 - Live Web App (`https://scorched-earth-eosin.vercel.app`) -> Interactive Duel Arena, Mainnet CEX X-Ray, **Live On-Chain Attack Lab**, and 3-Contract Solvency Auditor
+
+
+## v5.0 TX-Indistinguishable Silent Duress Passkey & Reverse-Dutch SPNE (`contracts/duress_vault`)
+- **Contract ID**: `CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX` (30,906 B optimized WASM)
+- **Physical Coercion ($5 Wrench) Defense**: Salted SHA-256 commitments hide which `secp256r1` Passkey is Real vs Duress. Scanning the Duress finger SUCCEEDS cleanly with 5% decoy & identical event (0 extra transfer, 0 alert event ? TX `cd78833f6a64955672599e7fe3cc80e394b3aa1294eb2c952f1d5329f52b3006`, Ledger `#6436595`) while silently locking 95% until CAP-87 ML-DSA-65 Cold Guardian rescues it (TX `d6d1603f81972277ecd49a66a1aa2b1c37dbccf41304357905c2f73ff4afd6f6`, Ledger `#6436598`).
+- **Reverse-Dutch Decaying Whitehat Bounty (20% -> 5% per ledger)**: Stalling 4 ledgers decayed hacker payout from 2,000 bps -> 1,400 bps (TX `0880af2d0e46b32f54479353cc55e77f2c1601ee279b8c049cf4aa98de2c8bc7`, Ledger `#6436604`, victim kept 86%).
+- **Totals**: 33/33 Rust tests PASS | 13/13 Live Attack Lab PASS | 4 Live Contracts | 0 stroops drift.

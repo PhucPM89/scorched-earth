@@ -4,6 +4,7 @@ members = [
   "contracts/black_hole",
   "contracts/scorched_earth",
   "contracts/mad_account",
+  "contracts/duress_vault",
 ]
 
 [workspace.dependencies]

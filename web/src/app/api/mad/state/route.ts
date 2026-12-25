@@ -42,13 +42,15 @@ export async function GET() {
     const bhId = DEPLOYMENT.contracts.blackHole;
     const maId = DEPLOYMENT.contracts.madAccount;
 
-    const [isBlackHole, stats, solvency, madAcct, safeHarbor8, passkey8] = await Promise.all([
+    const duressId = "CBEONLVNBHECI5RA24QN4BT4WFTHGCCE4TLKA6OUXP4Q2PPHZ42IT5UX";
+    const [isBlackHole, stats, solvency, madAcct, safeHarbor8, passkey8, duressStats] = await Promise.all([
       simRead(bhId, "is_black_hole", [], sourceAcc),
       simRead(seId, "get_stats", [], sourceAcc),
       simRead(seId, "audit_solvency", [Address.fromString(DEPLOYMENT.xlmSacAddress).toScVal()], sourceAcc),
       simRead(maId, "get_state", [], sourceAcc),
       simRead(seId, "get_safe_harbor_escrow", [nativeToScVal(8n, { type: "u64" })], sourceAcc).catch(() => null),
       simRead(seId, "get_passkey_p256", [nativeToScVal(8n, { type: "u64" })], sourceAcc).catch(() => null),
+      simRead(duressId, "get_stats", [], sourceAcc).catch(() => null),
     ]);
 
     const totalVaults = Number(stats.vault_count || 0);
@@ -147,6 +149,16 @@ export async function GET() {
         blackHoleTrappedXlm: Number(solvency.black_hole_balance || 0) / 1e7,
         isBlackHoleVerified: isBlackHole === true,
       },
+      duressVaultV5: duressStats
+        ? {
+            contractId: duressId,
+            vaultCount: Number(duressStats.vault_count || 0),
+            totalWithdrawals: Number(duressStats.total_withdrawals || 0),
+            totalPqDuressRecoveries: Number(duressStats.total_pq_duress_recoveries || 0),
+            totalReverseDutch: Number(duressStats.total_reverse_dutch || 0),
+            totalRescuedXlm: Number(duressStats.total_rescued_stroops || 0) / 1e7,
+          }
+        : null,
       vaults: vaultRows,
       proofTxs: DEPLOYMENT.proofTxs,
       publicStolenHotKey: DEPLOYMENT.publicStolenHotKey.publicKey,
