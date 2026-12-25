@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "deployedAt": "2026-12-25T08:06:30.095Z",
+  "deployedAt": "2026-12-25T08:35:24.859Z",
   "network": "Stellar Protocol 30 Testnet",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "mainnetHorizonUrl": "https://horizon.stellar.org",
@@ -18,27 +18,27 @@
   },
   "contracts": {
     "scorchedEarth": {
-      "contractId": "CAKMMB7MIBEPKZEK5CB4QDFITDPAMBTUGFYAQ3EH6OFMSA5ZWN47APDE",
+      "contractId": "CCMHP6I564PTP5BMIDBG7YWJX6US6EW6NKEMNJGKA2WSPLZVC7VVA657",
       "wasmSizeBytes": 30396,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CAKMMB7MIBEPKZEK5CB4QDFITDPAMBTUGFYAQ3EH6OFMSA5ZWN47APDE"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CCMHP6I564PTP5BMIDBG7YWJX6US6EW6NKEMNJGKA2WSPLZVC7VVA657"
     },
     "blackHole": {
-      "contractId": "CBR2UIBSGVOYU5RXOLELPPASJVGDAT7RTAZEYXZWIP424BO5ZQOZUY7F",
+      "contractId": "CBX4BU2B4HV2JTRQYOA2ZEFT63GJFSQT34VN43NWLMCWJJKN4OJ7ZILB",
       "wasmSizeBytes": 451,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CBR2UIBSGVOYU5RXOLELPPASJVGDAT7RTAZEYXZWIP424BO5ZQOZUY7F"
+      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CBX4BU2B4HV2JTRQYOA2ZEFT63GJFSQT34VN43NWLMCWJJKN4OJ7ZILB"
     },
     "madAccount": {
-      "contractId": "CDVL3ZV6EB2E7YKLKWSDN2CWEQHLK4G5KDJF65YEMQXQQDIB37XMFAWV",
-      "wasmSizeBytes": 11770,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CDVL3ZV6EB2E7YKLKWSDN2CWEQHLK4G5KDJF65YEMQXQQDIB37XMFAWV"
+      "contractId": "CBCHNFU63P4VNNDBJF2CYSVZ66TPPGNZXGSVEPWQBTZHISXA7DMVLMI5",
+      "wasmSizeBytes": 12237,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CBCHNFU63P4VNNDBJF2CYSVZ66TPPGNZXGSVEPWQBTZHISXA7DMVLMI5"
     }
   },
   "proofs": {
-    "capitulationTxHash": "eb89368a6ae79c36a3fe02e4bb52c4cfe065021c8b90ee2c3813a941708c2e0f",
-    "detonationTxHash": "4c4cc17883b21a8ef40f0f8acc794cf116fafbf2020bf2badea02786e1eddfad",
-    "complianceSinkTxHash": "632e37fa93dd8a2b5ad8920b3dd7a2f3cce6e5a45cb0fc13f52987c6a3969ea5",
-    "pqDisarmTxHash": "408998b7f4355472d6d99d2237e6cc099e218683b7cc2b0f821028779aacb1af",
-    "madAccountDisarmTxHash": "00003d6a52dfdf4bf154ca1b5c98eb8a8b47c5f93057b45015534080a0cf495d"
+    "capitulationTxHash": "8e6e0bff5ecc11bdc6d2314bb58792cb4140d85ed6f84983329ef264f7f11d44",
+    "detonationTxHash": "53374b53303014ffba911e5a95d9a7d6acf5ce7231c01b0b18dd36e826767060",
+    "complianceSinkTxHash": "ef64c3d52bbd2bdc153b37211fa7ee6f365f84da7db490ffb61a2d348c725ed1",
+    "pqDisarmTxHash": "2c5061c4799e066b9ccc2b0bca238c7591e7e842fbd077c644325bb55ee3261a",
+    "madAccountDisarmTxHash": "b37701c74533e53a8b2d5f01930f7ab8d0ffaf99d1537ec69dd57839d1ecb23a"
   },
   "solvencySnapshot": {
     "liveBalanceStroops": "400000000",
@@ -46,7 +46,7 @@
     "unattributedSurplusStroops": "0",
     "blackHoleBalanceStroops": "99000000",
     "isSolvent": true,
-    "ledgerSequence": 6432466
+    "ledgerSequence": 6432813
   },
   "statsSnapshot": {
     "vaultCount": 7,
@@ -62,135 +62,135 @@
     {
       "description": "Bind immutable 0-withdraw BlackHole Burn Pit",
       "method": "init",
-      "hash": "a3c183cc5c4fce5cc33d46bd31ee854c999660357582295a1c0bf752bfb9947b",
-      "ledger": 6432446,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/a3c183cc5c4fce5cc33d46bd31ee854c999660357582295a1c0bf752bfb9947b"
+      "hash": "88ace13d3117dd635a1faf31b16a70c94d9c39a331c063e57c6c5a3e81258c54",
+      "ledger": 6432793,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/88ace13d3117dd635a1faf31b16a70c94d9c39a331c063e57c6c5a3e81258c54"
     },
     {
       "description": "Create Vault #1 (20 XLM · 80/20 MAD Equilibrium)",
       "method": "create_vault",
-      "hash": "5b5f63e576539c2eb18ad40cd87891a94ea126c0511216a17ff1932a3a1d0b8c",
-      "ledger": 6432447,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/5b5f63e576539c2eb18ad40cd87891a94ea126c0511216a17ff1932a3a1d0b8c"
+      "hash": "f6307e2132b67fbfaf978083aac290d8a82b584c9170451a15d90188f30ec95d",
+      "ledger": 6432794,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/f6307e2132b67fbfaf978083aac290d8a82b584c9170451a15d90188f30ec95d"
     },
     {
       "description": "Vault #1 · Stolen hot key triggers unverified escape -> ARMS MAD!",
       "method": "initiate_unverified_escape",
-      "hash": "1c9ebb43b60c8f5cd85222ac37dbca20b9e73119679ef0141f531e6877ef77ed",
-      "ledger": 6432448,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1c9ebb43b60c8f5cd85222ac37dbca20b9e73119679ef0141f531e6877ef77ed"
+      "hash": "56a96e7e86310bd4fee562d505ceb761328f0dfaf50b0a97f090cc161ec7555b",
+      "ledger": 6432795,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/56a96e7e86310bd4fee562d505ceb761328f0dfaf50b0a97f090cc161ec7555b"
     },
     {
       "description": "Vault #1 · Rational hacker capitulates -> 16 XLM (80%) Victim / 4 XLM (20%) Hacker",
       "method": "accept_capitulation",
-      "hash": "eb89368a6ae79c36a3fe02e4bb52c4cfe065021c8b90ee2c3813a941708c2e0f",
-      "ledger": 6432449,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/eb89368a6ae79c36a3fe02e4bb52c4cfe065021c8b90ee2c3813a941708c2e0f"
+      "hash": "8e6e0bff5ecc11bdc6d2314bb58792cb4140d85ed6f84983329ef264f7f11d44",
+      "ledger": 6432796,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/8e6e0bff5ecc11bdc6d2314bb58792cb4140d85ed6f84983329ef264f7f11d44"
     },
     {
       "description": "Create Vault #2 (10 XLM · BlackHole Incineration Proof)",
       "method": "create_vault",
-      "hash": "d43385399d161466eead000e29558206d8774ed2faa4f7ea0dc611b99a605235",
-      "ledger": 6432450,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d43385399d161466eead000e29558206d8774ed2faa4f7ea0dc611b99a605235"
+      "hash": "9404ea84ce787f125354f88eb23aee788ebea9c11e033eb10ac2d473c881dec9",
+      "ledger": 6432797,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9404ea84ce787f125354f88eb23aee788ebea9c11e033eb10ac2d473c881dec9"
     },
     {
       "description": "Vault #2 · Defiant hacker refuses capitulation",
       "method": "initiate_unverified_escape",
-      "hash": "2cca5dc8f3be5c1ad5107d0d9fe4089fb5a2aa2da58b80e6cfe22c6490590ef5",
-      "ledger": 6432451,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/2cca5dc8f3be5c1ad5107d0d9fe4089fb5a2aa2da58b80e6cfe22c6490590ef5"
+      "hash": "c103fcc84cd662456d35890bc51734341a4389d2bbd2eb9bcaa8375650941d55",
+      "ledger": 6432798,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/c103fcc84cd662456d35890bc51734341a4389d2bbd2eb9bcaa8375650941d55"
     },
     {
       "description": "Vault #2 · Detonator Bot burns 9.90 XLM into BlackHole (+0.10 XLM fee, 0 XLM to hacker!)",
       "method": "detonate_burn_pit",
-      "hash": "4c4cc17883b21a8ef40f0f8acc794cf116fafbf2020bf2badea02786e1eddfad",
-      "ledger": 6432453,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4c4cc17883b21a8ef40f0f8acc794cf116fafbf2020bf2badea02786e1eddfad"
+      "hash": "53374b53303014ffba911e5a95d9a7d6acf5ce7231c01b0b18dd36e826767060",
+      "ledger": 6432800,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/53374b53303014ffba911e5a95d9a7d6acf5ce7231c01b0b18dd36e826767060"
     },
     {
       "description": "Create Vault #3 (15 XLM · Live Judge Interactive Duel Arena)",
       "method": "create_vault",
-      "hash": "3b4a8b6c430b0767507ebb6cba70bdb02cb769a2798d3b30b0bc4401ecc650bd",
-      "ledger": 6432454,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3b4a8b6c430b0767507ebb6cba70bdb02cb769a2798d3b30b0bc4401ecc650bd"
+      "hash": "91953186a238fef174ceb36059bfa897a900fde08a02074546aa3306b09ce64c",
+      "ledger": 6432801,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/91953186a238fef174ceb36059bfa897a900fde08a02074546aa3306b09ce64c"
     },
     {
       "description": "Create Vault #4 (5 XLM · Attack Lab Active Guard)",
       "method": "create_vault",
-      "hash": "1ff5ee5ee029a5d1bd313a3785bbb6b7609c290f0677fe5b2a265c7ee69ab1cb",
-      "ledger": 6432455,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1ff5ee5ee029a5d1bd313a3785bbb6b7609c290f0677fe5b2a265c7ee69ab1cb"
+      "hash": "54623890d54c9cc5e60bc5f4d54d928bdac98380e743e27bd76e05a693aa6f16",
+      "ledger": 6432802,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/54623890d54c9cc5e60bc5f4d54d928bdac98380e743e27bd76e05a693aa6f16"
     },
     {
       "description": "Create Vault #5 (5 XLM · Attack Lab Armed Countdown Guard)",
       "method": "create_vault",
-      "hash": "044a8a7f8757e96f8e0798006bb9aa8ee9ee9c26362c2f4ac029931c6698622c",
-      "ledger": 6432456,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/044a8a7f8757e96f8e0798006bb9aa8ee9ee9c26362c2f4ac029931c6698622c"
+      "hash": "20d2f0201b4d5a9161e8d8c10e445e9d35e373eab829fba3a0b78074509feae9",
+      "ledger": 6432803,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/20d2f0201b4d5a9161e8d8c10e445e9d35e373eab829fba3a0b78074509feae9"
     },
     {
       "description": "Vault #5 · Armed (50,000-ledger window for Attack Lab)",
       "method": "initiate_unverified_escape",
-      "hash": "2dfc183d3260f149d7b51daab7f256c84c9c5ecc84e73d0065b5d49a1cfb8552",
-      "ledger": 6432457,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/2dfc183d3260f149d7b51daab7f256c84c9c5ecc84e73d0065b5d49a1cfb8552"
+      "hash": "6c43382742cea06c0301016ccb46715edf9519a1ff727c5f8fbdb803cc1894c3",
+      "ledger": 6432804,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/6c43382742cea06c0301016ccb46715edf9519a1ff727c5f8fbdb803cc1894c3"
     },
     {
       "description": "v2.0 · Create Vault #6 (20 XLM · Zero-Burn Compliance Sink + CAP-87 PQ Guardian)",
       "method": "create_compliance_vault",
-      "hash": "dbaec76e54597c9f6d6778b7519fe06f9bcba22dad02d40aeb0673d43f23b7f6",
-      "ledger": 6432458,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/dbaec76e54597c9f6d6778b7519fe06f9bcba22dad02d40aeb0673d43f23b7f6"
+      "hash": "484ed26f24e4213d18972e37f90b842d4d4ed94eb10581b03350a959964acac4",
+      "ledger": 6432805,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/484ed26f24e4213d18972e37f90b842d4d4ed94eb10581b03350a959964acac4"
     },
     {
       "description": "v2.0 · Vault #6 Stolen key triggers escape -> Arms Zero-Burn Compliance Trap!",
       "method": "initiate_unverified_escape",
-      "hash": "45e8195563b587a71991258a968cc36beeb7d60fd1cd0cb904429f78638ad4ad",
-      "ledger": 6432459,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/45e8195563b587a71991258a968cc36beeb7d60fd1cd0cb904429f78638ad4ad"
+      "hash": "eb48254e32c81f0c3325095361821eb21564d6820c23aba7245cd506b40fe2a4",
+      "ledger": 6432806,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/eb48254e32c81f0c3325095361821eb21564d6820c23aba7245cd506b40fe2a4"
     },
     {
       "description": "v2.0 · Zero-Burn Compliance Detonation: 19.80 XLM -> Insurance Sink (0% burned, 0% to hacker!)",
       "method": "detonate_burn_pit",
-      "hash": "632e37fa93dd8a2b5ad8920b3dd7a2f3cce6e5a45cb0fc13f52987c6a3969ea5",
-      "ledger": 6432461,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/632e37fa93dd8a2b5ad8920b3dd7a2f3cce6e5a45cb0fc13f52987c6a3969ea5"
+      "hash": "ef64c3d52bbd2bdc153b37211fa7ee6f365f84da7db490ffb61a2d348c725ed1",
+      "ledger": 6432808,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ef64c3d52bbd2bdc153b37211fa7ee6f365f84da7db490ffb61a2d348c725ed1"
     },
     {
       "description": "v2.0 · Create Vault #7 (15 XLM · CAP-87 ML-DSA-65 Cold Guardian Bound)",
       "method": "create_compliance_vault",
-      "hash": "19d9e7f5c442512cc0fb34651c416816744be4f3d9d7151d68578e6d738ac7f9",
-      "ledger": 6432462,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/19d9e7f5c442512cc0fb34651c416816744be4f3d9d7151d68578e6d738ac7f9"
+      "hash": "acd3d8666cbc33247e85d324021c05faabb19c7d2c3c43ec3a645121c96bc4b5",
+      "ledger": 6432809,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/acd3d8666cbc33247e85d324021c05faabb19c7d2c3c43ec3a645121c96bc4b5"
     },
     {
       "description": "v2.0 · Vault #7 Stolen key arms MAD -> Awaiting Quantum-Safe Disarm",
       "method": "initiate_unverified_escape",
-      "hash": "4e664bd9f8e106fdc405b20f4d1bc1d8ea070631d5e916fbf806ef9daae3e794",
-      "ledger": 6432463,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4e664bd9f8e106fdc405b20f4d1bc1d8ea070631d5e916fbf806ef9daae3e794"
+      "hash": "ac60d16ab5a3156e044f782ea126e8d3cbff473e0944f411244cb6fb10338bc5",
+      "ledger": 6432810,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ac60d16ab5a3156e044f782ea126e8d3cbff473e0944f411244cb6fb10338bc5"
     },
     {
       "description": "v2.0 · LIVE CAP-87 NIST FIPS-204 ML-DSA-65 (3,309 B) Cold Guardian DISARMS Vault #7!",
       "method": "disarm_with_pq_cold_guardian",
-      "hash": "408998b7f4355472d6d99d2237e6cc099e218683b7cc2b0f821028779aacb1af",
-      "ledger": 6432464,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/408998b7f4355472d6d99d2237e6cc099e218683b7cc2b0f821028779aacb1af"
+      "hash": "2c5061c4799e066b9ccc2b0bca238c7591e7e842fbd077c644325bb55ee3261a",
+      "ledger": 6432811,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/2c5061c4799e066b9ccc2b0bca238c7591e7e842fbd077c644325bb55ee3261a"
     },
     {
       "description": "v2.0 · MadSmartAccount (__check_auth) Emergency MAD Freeze Activated!",
       "method": "trigger_mad_freeze",
-      "hash": "16c3a0d0a11b490ebd4d33e3a6996d90f090ce5d4769173d33bfe3fbea4a1309",
-      "ledger": 6432465,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/16c3a0d0a11b490ebd4d33e3a6996d90f090ce5d4769173d33bfe3fbea4a1309"
+      "hash": "34b4f33d98e1a45550fa157c32064398e76a648c61c52d0c2219e99c397bda42",
+      "ledger": 6432812,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/34b4f33d98e1a45550fa157c32064398e76a648c61c52d0c2219e99c397bda42"
     },
     {
       "description": "v2.0 · MadSmartAccount Disarmed via Native Protocol 30 CAP-87 ML-DSA-65 Signature!",
       "method": "disarm_with_pq_guardian",
-      "hash": "00003d6a52dfdf4bf154ca1b5c98eb8a8b47c5f93057b45015534080a0cf495d",
-      "ledger": 6432466,
-      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/00003d6a52dfdf4bf154ca1b5c98eb8a8b47c5f93057b45015534080a0cf495d"
+      "hash": "b37701c74533e53a8b2d5f01930f7ab8d0ffaf99d1537ec69dd57839d1ecb23a",
+      "ledger": 6432813,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/b37701c74533e53a8b2d5f01930f7ab8d0ffaf99d1537ec69dd57839d1ecb23a"
     }
   ]
 }

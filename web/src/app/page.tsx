@@ -228,7 +228,7 @@ export default function HomePage() {
                 <div>
                   <div className="text-xs text-stone-400">Zero-Burn Compliance + Rescued</div>
                   <div className="tabular-nums mt-2 text-2xl font-medium tracking-tight text-emerald-400 sm:text-3xl">
-                    {((state?.stats.totalRescuedXlm ?? 16) + 19.8).toFixed(1)} <span className="text-sm text-stone-400">XLM</span>
+                    {((state?.stats.totalRescuedXlm ?? 16) + (state?.stats.totalComplianceLockedXlm ?? 19.8)).toFixed(1)} <span className="text-sm text-stone-400">XLM</span>
                   </div>
                 </div>
                 <div>
@@ -561,7 +561,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
           <div className="flex items-center gap-2">
             <Flame className="h-3.5 w-3.5 text-rose-400" />
-            <span>ScorchedEarth v1.0 · Mutually Assured Destruction Custody on Stellar Protocol 30</span>
+            <span>ScorchedEarth v2.0 · Zero-Burn Compliance, MadSmartAccount (__check_auth) &amp; CAP-87 ML-DSA-65 on Stellar P30</span>
           </div>
           <div className="flex items-center gap-5 mono">
             <a

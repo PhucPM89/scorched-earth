@@ -23,8 +23,9 @@ stellar contract build
 ```
 
 ### 3. Run zero-key independent live Testnet audit
-Verifies BlackHole balance, Zero-Burn Compliance Sink lock, CAP-87 ML-DSA-65 disarm count, `MadSmartAccount::__check_auth` state, and `0`-stroop solvency drift without private keys:
+Verifies BlackHole balance, Zero-Burn Compliance Sink lock, CAP-87 ML-DSA-65 disarm count, `MadSmartAccount::__check_auth` state (with atomic one-time 2FA rotation), and `0`-stroop solvency drift without private keys:
 ```bash
+cd scripts && npm install && cd ..
 node scripts/verify-live.mjs
 ```
 

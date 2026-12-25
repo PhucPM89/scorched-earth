@@ -26,13 +26,15 @@ pub enum MadAccountError {
     MissingPqGuardianSig = 5,
     NotFrozen = 6,
     Overflow = 7,
+    MissingNext2FACommit = 8,
+    Reused2FACommit = 9,
 }
 
 #[contracttype]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum MadAuthKind {
-    /// Normal DeFi spend: Ed25519 hot key + SHA-256 2FA preimage (zero latency).
+    /// Normal DeFi spend: Ed25519 hot key + one-time SHA-256 2FA preimage + atomic commit rotation.
     HotWith2FA = 0,
     /// Protocol 30 CAP-87 FIPS-204 ML-DSA-65 Quantum-Safe Cold Guardian override.
     PqColdGuardian = 1,
@@ -44,6 +46,7 @@ pub struct MadAuthProof {
     pub kind: MadAuthKind,
     pub ed25519_sig: Option<BytesN<64>>,
     pub preimage_2fa: Option<BytesN<32>>,
+    pub next_auth_commit: Option<BytesN<32>>,
     pub pq_sig: Option<BytesN<3309>>,
 }
 
@@ -251,6 +254,12 @@ impl CustomAccountInterface for MadSmartAccount {
                 let preimage = signatures
                     .preimage_2fa
                     .ok_or(MadAccountError::InvalidPreimage2FA)?;
+                let next_commit = signatures
+                    .next_auth_commit
+                    .ok_or(MadAccountError::MissingNext2FACommit)?;
+                if next_commit == st.auth_commit {
+                    return Err(MadAccountError::Reused2FACommit);
+                }
 
                 let hashed: BytesN<32> = env
                     .crypto()
@@ -261,6 +270,15 @@ impl CustomAccountInterface for MadSmartAccount {
                 }
                 env.crypto()
                     .ed25519_verify(&st.hot_ed25519_pk, &payload_bytes, &ed_sig);
+
+                // Atomic one-time 2FA hash-chain rotation prevents preimage replay after TX publication!
+                let mut next_st = st;
+                next_st.auth_commit = next_commit;
+                next_st.auth_nonce = next_st
+                    .auth_nonce
+                    .checked_add(1)
+                    .ok_or(MadAccountError::Overflow)?;
+                env.storage().instance().set(&DataKey::State, &next_st);
                 Ok(())
             }
             MadAuthKind::PqColdGuardian => {

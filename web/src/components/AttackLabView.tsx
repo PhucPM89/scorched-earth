@@ -131,7 +131,7 @@ export default function AttackLabView() {
       ) : (
         <div className="obsidian-card p-8 text-center">
           <p className="text-sm text-zinc-400">
-            Click <strong className="text-white">Run Live 7-Vector Attack Suite</strong> to simulate 1 honest solvency audit + 6 live adversarial exploits directly against the Protocol 30 Soroban Testnet RPC.
+            Click <strong className="text-white">Run Live 9-Vector Attack Suite</strong> to simulate 1 honest solvency audit + 8 live adversarial exploits (including Zero-Burn Compliance &amp; CAP-87 PQ Guardian guards) directly against Protocol 30 Soroban Testnet RPC.
           </p>
         </div>
       )}

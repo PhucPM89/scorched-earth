@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import type { LiveStatePayload } from "./SolvencyView";
+import { DEPLOYMENT } from "@/lib/deployment";
 
 interface DuelLog {
   id: string;
@@ -325,7 +326,7 @@ export default function MadDuelArena({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <a
-                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[2]?.hash || "3cb090179e912ad42a91419dc38562e4a3ff232cfde9ac87b4c238f205426419"}`}
+                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[1]?.hash || DEPLOYMENT.proofTxs[1].hash}`}
                   target="_blank"
                   rel="noreferrer"
                   className="p-3 rounded-lg bg-emerald-950/20 border border-emerald-500/30 hover:border-emerald-400/60 transition-colors"
@@ -337,7 +338,7 @@ export default function MadDuelArena({
                   </div>
                 </a>
                 <a
-                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[3]?.hash || "352b36eefc832b7b9ecb8ea5d23902114bffdce66225c3fe02a1ee85cc4c6692"}`}
+                  href={`https://stellar.expert/explorer/testnet/tx/${state?.proofTxs?.[2]?.hash || DEPLOYMENT.proofTxs[2].hash}`}
                   target="_blank"
                   rel="noreferrer"
                   className="p-3 rounded-lg bg-rose-950/25 border border-rose-500/35 hover:border-rose-400/60 transition-colors"
@@ -402,7 +403,7 @@ export default function MadDuelArena({
           <div className="p-3.5 rounded-xl bg-black/60 border border-white/10 text-[11px] mono text-stone-400 flex flex-wrap items-center justify-between gap-3">
             <span>BlackHole WASM: 451 B · 0 withdraw fns</span>
             <a
-              href={`https://stellar.expert/explorer/testnet/contract/${state?.contracts.blackHole || "CBGCGEBAOIK7RYUPFYU2R523N3UXVFTMQJZEAJ5VQUAT4BOYZBICRG4O"}`}
+              href={`https://stellar.expert/explorer/testnet/contract/${state?.contracts.blackHole || DEPLOYMENT.contracts.blackHole}`}
               target="_blank"
               rel="noreferrer"
               className="text-rose-400 hover:text-rose-300 inline-flex items-center gap-1 shrink-0"
